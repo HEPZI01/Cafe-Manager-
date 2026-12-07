@@ -589,6 +589,7 @@ canvas {
 }
 
 .patience { margin-top: 10px !important; color: var(--brass) !important; font-size: 11px !important; }
+.patience.urgent { color: var(--hazard) !important; font-weight: 600; }
 
 .section-head {
   display: flex;

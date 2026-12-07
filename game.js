@@ -121,6 +121,7 @@ let hatchFlashColor = COLORS.signal;
 let hatchBell = 0;
 let screenShake = 0;
 let hazardPulse = 0;
+let hurryWarned = false;
 let blockerGrace = 0;
 let player = null;
 let lastTime = 0;
@@ -199,6 +200,7 @@ function loadLevel(index) {
   hatchBell = 0;
   screenShake = 0;
   hazardPulse = 0;
+  hurryWarned = false;
   blockerGrace = index === 1 ? 2 : 0;
   player = { x: 70, vx: 0, facing: 1, invuln: 0 };
 
@@ -299,10 +301,13 @@ function syncHud() {
 
   if (runState !== 'play') {
     dom.patience.textContent = 'Shift closed.';
+    if (dom.patience.classList) dom.patience.classList.toggle('urgent', false);
   } else if (level.patience > 0) {
     dom.patience.textContent = 'Current order: ' + currentRecipe().label + ' — ' + Math.max(0, patience).toFixed(1) + 's patience';
+    if (dom.patience.classList) dom.patience.classList.toggle('urgent', patience / level.patience < 0.3);
   } else {
     dom.patience.textContent = 'Training shift: no order timer.';
+    if (dom.patience.classList) dom.patience.classList.toggle('urgent', false);
   }
 }
 
@@ -414,6 +419,7 @@ function serve() {
     orderIndex += 1;
     cup = [];
     patience = level.patience;
+    hurryWarned = false;
     hatchFlash = 0.5;
     hatchFlashColor = COLORS.signal;
     hatchBell = 0.55;
@@ -456,6 +462,7 @@ function damageSatisfaction(reason) {
     return;
   }
   patience = level.patience;
+  hurryWarned = false;
   setMessage(reason + ' -1 satisfaction.');
   syncHud();
 }
@@ -537,9 +544,17 @@ function updateBlockers(dt) {
 function updatePatience(dt) {
   if (level.patience <= 0) return;
   patience -= dt;
+  if (!hurryWarned && patience > 0 && patience / level.patience <= 0.28) {
+    hurryWarned = true;
+    playTone('pick');
+  }
   if (patience <= 0) {
     patience = level.patience;
+    hurryWarned = false;
     cup = [];
+    screenShake = 0.18;
+    hazardPulse = 0.4;
+    addFloatingText(246, 168, 'ORDER EXPIRED! -1', COLORS.hazard);
     playTone('bad');
     damageSatisfaction('An order expired before it reached the hatch.');
   }
@@ -1286,6 +1301,16 @@ function drawCupTray() {
 }
 
 function drawBlockers() {
+  if (level.blockers.length > 0) {
+    // Draw trolley patrol lane track & turn-around markers along the floor
+    ctx.fillStyle = 'rgba(212, 87, 63, 0.12)';
+    ctx.fillRect(110, FLOOR + 15, 798 - 110, 4);
+    for (const blocker of level.blockers) {
+      ctx.fillStyle = 'rgba(217, 164, 65, 0.35)';
+      ctx.fillRect(blocker.min, FLOOR + 13, 3, 8);
+      ctx.fillRect(blocker.max + blocker.w - 3, FLOOR + 13, 3, 8);
+    }
+  }
   for (const blocker of level.blockers) {
     const moving = blockerGrace <= 0 && runState === 'play';
     const bob = moving && !REDUCE_MOTION ? Math.abs(Math.sin(blocker.x * 0.11)) * 1.6 : 0;
@@ -1599,6 +1624,25 @@ function drawTrainingGuide() {
   ctx.fillText('TRAINING GUIDE  |  ' + guide.prompt, 30, H - 15);
 }
 
+function drawRushHourHud() {
+  if (levelIndex !== 1 || runState !== 'play') return;
+  const tipBonus = level.patience > 0 ? Math.round(40 * clamp(patience / level.patience, 0, 1)) : 0;
+  const trolleyStatus = blockerGrace > 0
+    ? 'TROLLEYS IN ' + blockerGrace.toFixed(1) + 's'
+    : '2 TROLLEYS IN AISLE';
+  ctx.fillStyle = 'rgba(23, 19, 16, 0.78)';
+  ctx.fillRect(18, H - 30, W - 36, 22);
+  ctx.fillStyle = blockerGrace > 0 ? COLORS.brass : COLORS.accent;
+  ctx.fillRect(18, H - 30, 4, 22);
+  ctx.fillStyle = COLORS.cream;
+  ctx.font = '600 10px Consolas, monospace';
+  ctx.fillText('RUSH HOUR  |  ' + trolleyStatus, 30, H - 15);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = tipBonus >= 20 ? COLORS.signal : COLORS.brass;
+  ctx.fillText('SPEED TIP BONUS: +' + tipBonus + ' PTS', W - 30, H - 15);
+  ctx.textAlign = 'left';
+}
+
 function draw() {
   ctx.save();
   if (screenShake > 0 && !REDUCE_MOTION) {
@@ -1618,6 +1662,7 @@ function draw() {
   drawBlockers();
   drawPlayer();
   drawTrainingGuide();
+  drawRushHourHud();
   drawParticles();
   drawEffects();
   ctx.restore();
