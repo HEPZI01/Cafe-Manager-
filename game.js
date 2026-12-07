@@ -111,6 +111,8 @@ let stationPulses = {};
 let hatchFlash = 0;
 let hatchFlashColor = COLORS.signal;
 let hatchBell = 0;
+let screenShake = 0;
+let hazardPulse = 0;
 let blockerGrace = 0;
 let player = null;
 let lastTime = 0;
@@ -186,6 +188,8 @@ function loadLevel(index) {
   hatchFlash = 0;
   hatchFlashColor = COLORS.signal;
   hatchBell = 0;
+  screenShake = 0;
+  hazardPulse = 0;
   blockerGrace = index === 1 ? 2 : 0;
   player = { x: 70, vx: 0, facing: 1, invuln: 0 };
 
@@ -333,6 +337,10 @@ function trashCup() {
     setMessage('The cup is already empty.');
     return;
   }
+  for (const id of cup) {
+    spawnParticles(playerCenter(), FLOOR - PLAYER_H - 12, stationById(id).color, 4);
+  }
+  addFloatingText(playerCenter(), FLOOR - PLAYER_H - 36, 'DUMPED', COLORS.muted);
   cup = [];
   playTone('pick');
   setMessage('Cup dumped. Start the ticket again.');
@@ -377,9 +385,12 @@ function serve() {
     cup = [];
     hatchFlash = 0.5;
     hatchFlashColor = COLORS.hazard;
+    screenShake = 0.24;
+    hazardPulse = 0.45;
+    addFloatingText(HATCH_X + 48, FLOOR - 88, 'WRONG ORDER! -1', COLORS.hazard);
     damageSatisfaction('Wrong drink — ' + given + ' is not ' + expected.label + ' (' + expected.items.map((id) => stationById(id).label).join(' + ') + ').');
     playTone('bad');
-    spawnParticles(HATCH_X + 46, FLOOR - 60, COLORS.hazard, 10);
+    spawnParticles(HATCH_X + 46, FLOOR - 60, COLORS.hazard, 12);
   }
 }
 
@@ -504,6 +515,8 @@ function update(dt) {
   banner.timer = Math.max(0, banner.timer - dt);
   hatchFlash = Math.max(0, hatchFlash - dt);
   hatchBell = Math.max(0, hatchBell - dt);
+  screenShake = Math.max(0, screenShake - dt);
+  hazardPulse = Math.max(0, hazardPulse - dt);
   blockerGrace = Math.max(0, blockerGrace - dt);
 
   if (runState === 'play') {
@@ -975,9 +988,11 @@ function drawHatch() {
   ctx.fillStyle = COLORS.ink;
   ctx.fillRect(HATCH_X + 10, 404, 76, 66);
 
-  // Warm illuminated pass-through glow when served
-  if (hatchFlash > 0 && hatchFlashColor === COLORS.signal) {
-    ctx.fillStyle = 'rgba(127, 176, 155, ' + (0.28 * flashAlpha).toFixed(3) + ')';
+  // Warm illuminated pass-through glow when served or hazard glow on wrong drink
+  if (hatchFlash > 0) {
+    ctx.fillStyle = hatchFlashColor === COLORS.signal
+      ? 'rgba(127, 176, 155, ' + (0.28 * flashAlpha).toFixed(3) + ')'
+      : 'rgba(212, 87, 63, ' + (0.34 * flashAlpha).toFixed(3) + ')';
     ctx.fillRect(HATCH_X + 10, 404, 76, 66);
   }
 
@@ -1291,6 +1306,13 @@ function drawEffects() {
 }
 
 function draw() {
+  ctx.save();
+  if (screenShake > 0 && !REDUCE_MOTION) {
+    const mag = (screenShake / 0.24) * 5;
+    const dx = Math.sin(elapsed * 95) * mag;
+    const dy = Math.cos(elapsed * 80) * (mag * 0.6);
+    ctx.translate(dx, dy);
+  }
   drawBackground();
   drawWallDecor();
   drawCupTray();
@@ -1301,6 +1323,16 @@ function draw() {
   drawPlayer();
   drawParticles();
   drawEffects();
+  ctx.restore();
+
+  if (hazardPulse > 0) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(212, 87, 63, ' + clamp(hazardPulse * 1.4, 0, 0.7).toFixed(3) + ')';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, W - 8, H - 8);
+    ctx.restore();
+  }
+
   drawBanner();
   drawOverlay();
 }
