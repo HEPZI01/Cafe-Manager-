@@ -1525,6 +1525,80 @@ function drawShiftClockHud() {
   ctx.fillRect(x + 10, y + 40, (w - 20) * ratio, 5);
 }
 
+function getTrainingGuidance() {
+  if (levelIndex !== 0 || runState !== 'play') return null;
+  const recipe = currentRecipe();
+  if (!recipe) return null;
+  if (cupMatchesCurrent()) {
+    return {
+      targetX: HATCH_X + 48,
+      targetY: 334,
+      badge: 'SERVE',
+      color: COLORS.signal,
+      prompt: 'STEP 3: Deliver ' + recipe.label + ' at the SERVE hatch on the right'
+    };
+  }
+  const remaining = recipe.items.slice();
+  for (const id of cup) {
+    const idx = remaining.indexOf(id);
+    if (idx === -1) {
+      return {
+        targetX: null,
+        targetY: 0,
+        badge: null,
+        color: COLORS.hazard,
+        prompt: 'TIP: Cup does not match ' + recipe.label + ' — press Q to dump it'
+      };
+    }
+    remaining.splice(idx, 1);
+  }
+  const nextStation = stationById(remaining[0]);
+  return {
+    targetX: nextStation.x,
+    targetY: 334,
+    badge: 'STEP ' + (cup.length + 1),
+    color: COLORS.brass,
+    prompt: 'STEP ' + (cup.length + 1) + ': Collect ' + nextStation.label + ' for ' + recipe.label + ' (' + recipe.items.map((id) => stationById(id).label).join(' + ') + ')'
+  };
+}
+
+function drawTrainingGuide() {
+  const guide = getTrainingGuidance();
+  if (!guide) return;
+
+  // Floating bobbing beacon above the next target station or hatch
+  if (guide.targetX !== null) {
+    const bob = REDUCE_MOTION ? 0 : Math.sin(elapsed * 5) * 4;
+    const gy = guide.targetY + bob;
+    ctx.fillStyle = COLORS.ink;
+    ctx.fillRect(guide.targetX - 28, gy - 16, 56, 16);
+    ctx.strokeStyle = guide.color;
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(guide.targetX - 27.5, gy - 15.5, 55, 15);
+    ctx.fillStyle = guide.color;
+    ctx.font = '700 9px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(guide.badge, guide.targetX, gy - 5);
+
+    ctx.beginPath();
+    ctx.moveTo(guide.targetX - 5, gy + 2);
+    ctx.lineTo(guide.targetX + 5, gy + 2);
+    ctx.lineTo(guide.targetX, gy + 8);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Bottom counter guidance strip
+  ctx.fillStyle = 'rgba(23, 19, 16, 0.78)';
+  ctx.fillRect(18, H - 30, W - 36, 22);
+  ctx.fillStyle = guide.color;
+  ctx.fillRect(18, H - 30, 4, 22);
+  ctx.fillStyle = COLORS.cream;
+  ctx.font = '600 10px Consolas, monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('TRAINING GUIDE  |  ' + guide.prompt, 30, H - 15);
+}
+
 function draw() {
   ctx.save();
   if (screenShake > 0 && !REDUCE_MOTION) {
@@ -1543,6 +1617,7 @@ function draw() {
   drawHatch();
   drawBlockers();
   drawPlayer();
+  drawTrainingGuide();
   drawParticles();
   drawEffects();
   ctx.restore();
