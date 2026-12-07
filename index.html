@@ -8,6 +8,93 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <section id="start-screen" class="start-screen" data-screen="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title" aria-describedby="welcome-subtitle">
+    <div class="cafe-awning" aria-hidden="true"></div>
+    <div class="cafe-decor cafe-decor-left" aria-hidden="true">
+      <svg viewBox="0 0 120 120" fill="none">
+        <ellipse cx="44" cy="48" rx="20" ry="28" transform="rotate(-24 44 48)" stroke="currentColor" stroke-width="2.5"/>
+        <path d="M38 24c4 14 2 32 10 47" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+        <ellipse cx="84" cy="82" rx="14" ry="20" transform="rotate(28 84 82)" stroke="currentColor" stroke-width="2"/>
+        <path d="M90 66c-6 10-4 22-11 32" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="cafe-decor cafe-decor-right" aria-hidden="true">
+      <svg viewBox="0 0 120 120" fill="none">
+        <circle cx="60" cy="60" r="42" stroke="currentColor" stroke-width="2" stroke-dasharray="5 6"/>
+        <circle cx="60" cy="60" r="24" stroke="currentColor" stroke-width="2"/>
+        <path d="M60 12v10M60 98v10M12 60h10M98 60h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <div class="welcome-card">
+      <div class="welcome-header">
+        <div class="cup-emblem" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none">
+            <path class="steam steam-1" d="M23 18c0-4 4-6 4-10" stroke="#d9a441" stroke-width="2.2" stroke-linecap="round"/>
+            <path class="steam steam-2" d="M32 16c0-4 4-6 4-10" stroke="#efe6d5" stroke-width="2.2" stroke-linecap="round"/>
+            <path class="steam steam-3" d="M41 18c0-4 4-6 4-10" stroke="#d9a441" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M16 25h28v16c0 8.837-6.268 15-14 15s-14-6.163-14-15V25Z" fill="#efe6d5" stroke="#463b2e" stroke-width="2"/>
+            <path d="M18 28h24v6H18z" fill="#6f4a2f"/>
+            <path d="M44 29h4.5a5.5 5.5 0 0 1 0 11H44" stroke="#efe6d5" stroke-width="3" stroke-linecap="round"/>
+            <rect x="12" y="56" width="38" height="4" rx="2" fill="#c96a45"/>
+          </svg>
+        </div>
+        <p class="welcome-eyebrow">Espresso Bar &bull; Counter Service Sim</p>
+        <h2 id="welcome-title" class="welcome-title">CAFE MANAGER</h2>
+        <p id="welcome-subtitle" class="welcome-subtitle">Your shift starts now!</p>
+      </div>
+
+      <div class="welcome-cta">
+        <button id="start-btn" class="start-btn" type="button">
+          <span>Start Game</span>
+          <span class="start-btn-icon" aria-hidden="true">&rarr;</span>
+        </button>
+      </div>
+
+      <div class="welcome-grid">
+        <section class="welcome-box" aria-labelledby="how-to-play-heading">
+          <h3 id="how-to-play-heading">How to Play</h3>
+          <p class="how-summary">
+            Read the active order ticket, gather the <strong>two matching ingredients</strong> from the counter canisters, and deliver the cup at the <strong>Serve Hatch</strong> on the right before time runs out.
+          </p>
+          <ul class="shift-list">
+            <li><span>Level 1 &mdash; Training Shift:</span> 4 orders, steady pace, no order timer.</li>
+            <li><span>Level 2 &mdash; Rush Hour:</span> 6 orders, ticking order patience, and rolling trolleys that spill your cup.</li>
+          </ul>
+          <div class="station-pills" aria-label="Counter ingredients">
+            <span class="pill"><i style="background:#8a5a35"></i>Beans</span>
+            <span class="pill"><i style="background:#e7dfcf"></i>Milk</span>
+            <span class="pill"><i style="background:#7fa8b8"></i>Water</span>
+            <span class="pill"><i style="background:#5a3a28"></i>Cocoa</span>
+          </div>
+        </section>
+
+        <section class="welcome-box" aria-labelledby="controls-heading">
+          <h3 id="controls-heading">Controls</h3>
+          <ul class="control-list">
+            <li>
+              <span class="control-keys"><kbd>A</kbd><kbd>D</kbd> <small>or</small> <kbd>Arrow Keys</kbd></span>
+              <span class="control-desc">Move</span>
+            </li>
+            <li>
+              <span class="control-keys"><kbd>Space</kbd> <small>/</small> <kbd>Enter</kbd></span>
+              <span class="control-desc">Collect ingredients or serve orders</span>
+            </li>
+            <li>
+              <span class="control-keys"><kbd>Q</kbd></span>
+              <span class="control-desc">Dump current cup</span>
+            </li>
+            <li>
+              <span class="control-keys"><kbd>R</kbd></span>
+              <span class="control-desc">Restart shift</span>
+            </li>
+          </ul>
+          <p class="touch-note">Touch buttons appear automatically on mobile screens.</p>
+        </section>
+      </div>
+    </div>
+  </section>
+
   <main class="shell">
     <header class="masthead">
       <div>

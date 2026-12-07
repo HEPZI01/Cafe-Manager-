@@ -86,7 +86,9 @@ const dom = {
   objective: document.getElementById('objective'),
   patience: document.getElementById('patience'),
   message: document.getElementById('message'),
-  restart: document.getElementById('restart')
+  restart: document.getElementById('restart'),
+  startScreen: document.getElementById('start-screen'),
+  startBtn: document.getElementById('start-btn')
 };
 
 let levelIndex = 0;
@@ -111,6 +113,12 @@ let lastTime = 0;
 let accumulator = 0;
 let paused = false;
 let audio = null;
+const hasStartScreen = Boolean(dom.startScreen && dom.startScreen.dataset && dom.startScreen.dataset.screen === 'welcome');
+let startScreenActive = hasStartScreen;
+
+if (startScreenActive && document.body && document.body.classList && typeof document.body.classList.add === 'function') {
+  document.body.classList.add('welcome-open');
+}
 
 try {
   bestScore = Number(localStorage.getItem('cafeManagerBest') || 0) || 0;
@@ -181,6 +189,28 @@ function restartLevel() {
 function startRun() {
   score = 0;
   loadLevel(0);
+}
+
+function dismissStartScreen() {
+  if (!startScreenActive) return;
+  startScreenActive = false;
+  input.left = false;
+  input.right = false;
+  ensureAudio();
+  if (dom.startScreen) {
+    if (dom.startScreen.classList && typeof dom.startScreen.classList.add === 'function') {
+      dom.startScreen.classList.add('is-hidden');
+    }
+    if (typeof dom.startScreen.setAttribute === 'function') {
+      dom.startScreen.setAttribute('aria-hidden', 'true');
+    }
+  }
+  if (document.body && document.body.classList && typeof document.body.classList.remove === 'function') {
+    document.body.classList.remove('welcome-open');
+  }
+  lastTime = 0;
+  accumulator = 0;
+  startRun();
 }
 
 function syncHud() {
@@ -798,9 +828,9 @@ function frame(now) {
   let delta = (now - lastTime) / 1000;
   lastTime = now;
   if (delta > 0.1) delta = 0.1;
-  if (paused) accumulator = 0;
+  if (paused || startScreenActive) accumulator = 0;
   else accumulator += delta;
-  while (!paused && accumulator >= STEP) {
+  while (!paused && !startScreenActive && accumulator >= STEP) {
     update(STEP);
     accumulator -= STEP;
   }
@@ -816,6 +846,13 @@ const KEY_MAP = {
 };
 
 window.addEventListener('keydown', (event) => {
+  if (startScreenActive) {
+    if (event.code === 'Enter' || event.code === 'Space') {
+      event.preventDefault();
+      if (!event.repeat) dismissStartScreen();
+    }
+    return;
+  }
   ensureAudio();
   if (event.code === 'KeyR') {
     event.preventDefault();
@@ -895,6 +932,9 @@ canvas.addEventListener('pointerdown', () => {
 });
 
 dom.restart.addEventListener('click', restartLevel);
+if (dom.startBtn && typeof dom.startBtn.addEventListener === 'function') {
+  dom.startBtn.addEventListener('click', dismissStartScreen);
+}
 
 startRun();
 requestAnimationFrame(frame);
