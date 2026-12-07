@@ -1794,25 +1794,48 @@ if (document.addEventListener) {
 
 for (const button of document.querySelectorAll('[data-key]')) {
   const action = button.dataset.key;
+  const setPressed = (pressed) => {
+    if (button.classList && typeof button.classList.toggle === 'function') {
+      button.classList.toggle('is-pressed', pressed);
+    }
+  };
   if (action === 'left' || action === 'right') {
+    const release = () => {
+      input[action] = false;
+      setPressed(false);
+    };
     button.addEventListener('pointerdown', (event) => {
       event.preventDefault();
+      if (startScreenActive) return;
       ensureAudio();
+      if (typeof button.setPointerCapture === 'function' && event.pointerId !== undefined) {
+        try { button.setPointerCapture(event.pointerId); } catch (error) { /* ignore unsupported capture */ }
+      }
       input[action] = true;
+      setPressed(true);
     });
-    button.addEventListener('pointerup', () => { input[action] = false; });
-    button.addEventListener('pointercancel', () => { input[action] = false; });
+    button.addEventListener('pointerup', release);
+    button.addEventListener('pointercancel', release);
+    button.addEventListener('pointerleave', release);
   } else {
+    const release = () => setPressed(false);
     button.addEventListener('pointerdown', (event) => {
       event.preventDefault();
+      if (startScreenActive) return;
       ensureAudio();
+      setPressed(true);
       if (action === 'act') act();
       if (action === 'trash') trashCup();
+      if (action === 'restart') restartLevel();
     });
+    button.addEventListener('pointerup', release);
+    button.addEventListener('pointercancel', release);
+    button.addEventListener('pointerleave', release);
   }
 }
 
 canvas.addEventListener('pointerdown', () => {
+  if (startScreenActive) return;
   ensureAudio();
   act();
 });

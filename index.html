@@ -110,10 +110,11 @@
           <canvas id="game" width="960" height="540" aria-label="Cafe Manager service counter"></canvas>
         </div>
         <div class="mobile-controls" aria-label="Touch controls">
-          <button type="button" data-key="left" aria-label="Move left">&larr;</button>
-          <button type="button" data-key="act" aria-label="Take ingredient or serve">Take / Serve</button>
-          <button type="button" data-key="right" aria-label="Move right">&rarr;</button>
-          <button type="button" data-key="trash" aria-label="Dump the cup">Dump</button>
+          <button type="button" class="mc-move" data-key="left" aria-label="Move left"><span>&larr;</span><small>Left</small></button>
+          <button type="button" class="mc-act" data-key="act" aria-label="Take ingredient or serve">Take / Serve</button>
+          <button type="button" class="mc-move" data-key="right" aria-label="Move right"><span>&rarr;</span><small>Right</small></button>
+          <button type="button" class="mc-trash" data-key="trash" aria-label="Dump the cup">Dump Cup</button>
+          <button type="button" class="mc-restart" data-key="restart" aria-label="Restart shift">Restart</button>
         </div>
       </section>
 
