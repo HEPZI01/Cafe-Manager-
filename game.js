@@ -657,56 +657,123 @@ function drawWallDecor() {
 }
 
 function drawTickets() {
+  // Overhead brass & steel ticket rail
+  ctx.fillStyle = '#3c342b';
+  ctx.fillRect(118, 34, 724, 9);
+  ctx.fillStyle = COLORS.brass;
+  ctx.fillRect(118, 34, 724, 2);
+
   for (let i = 0; i < 3; i++) {
     const key = orders[orderIndex + i];
     if (!key) continue;
     const recipe = RECIPES[key];
     const x = 148 + i * 210;
-    const y = 48;
+    const y = 46;
     const w = 196;
-    const h = 100;
+    const h = 104;
+    const isCurrent = i === 0;
 
-    ctx.fillStyle = i === 0 ? COLORS.ticket : COLORS.ticketDim;
+    // Rail clip holding the ticket
+    ctx.fillStyle = COLORS.steel;
+    ctx.fillRect(x + w / 2 - 14, 30, 28, 18);
+    ctx.fillStyle = COLORS.brass;
+    ctx.fillRect(x + w / 2 - 10, 32, 20, 4);
+
+    // Card drop shadow & paper body
+    ctx.fillStyle = 'rgba(15, 12, 10, 0.42)';
+    ctx.fillRect(x + 4, y + 5, w, h);
+    ctx.fillStyle = isCurrent ? COLORS.ticket : COLORS.ticketDim;
     ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = i === 0 ? COLORS.accent : COLORS.wallLine;
-    ctx.fillRect(x, y, 5, h);
 
-    ctx.fillStyle = COLORS.ink;
-    ctx.font = '650 17px "Segoe UI", Arial, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(recipe.label, x + 16, y + 29);
-
-    ctx.fillStyle = COLORS.mutedDark;
-    ctx.font = '9px Consolas, monospace';
-    ctx.fillText(i === 0 ? 'CURRENT' : 'QUEUED', x + 16, y + 44);
-
-    for (let j = 0; j < recipe.items.length; j++) {
-      const station = stationById(recipe.items[j]);
-      const dx = x + 18 + j * 86;
-      ctx.fillStyle = station.color;
-      ctx.fillRect(dx, y + 56, 12, 12);
-      ctx.strokeStyle = COLORS.mutedDark;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(dx + 0.5, y + 56.5, 11, 11);
-      ctx.fillStyle = COLORS.ink;
-      ctx.font = '9px Consolas, monospace';
-      ctx.fillText(station.label, dx + 18, y + 66);
+    // Left priority strip + active outline
+    ctx.fillStyle = isCurrent ? COLORS.accent : COLORS.wallLine;
+    ctx.fillRect(x, y, 6, h);
+    if (isCurrent) {
+      ctx.strokeStyle = COLORS.accent;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5);
     }
 
-    if (i === 0 && level.patience > 0) {
+    // Status pill & ticket number
+    ctx.fillStyle = isCurrent ? COLORS.accentDark : '#b8a991';
+    ctx.fillRect(x + 14, y + 10, isCurrent ? 78 : 56, 15);
+    ctx.fillStyle = isCurrent ? COLORS.cream : COLORS.ink;
+    ctx.font = '600 9px Consolas, monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(isCurrent ? 'NOW SERVING' : 'QUEUED', x + 19, y + 20);
+
+    ctx.fillStyle = COLORS.mutedDark;
+    ctx.textAlign = 'right';
+    ctx.fillText('#' + String(orderIndex + i + 1).padStart(2, '0'), x + w - 12, y + 20);
+    ctx.textAlign = 'left';
+
+    // Drink title
+    ctx.fillStyle = COLORS.ink;
+    ctx.font = '700 17px "Segoe UI", Arial, sans-serif';
+    ctx.fillText(recipe.label, x + 14, y + 44);
+
+    // Mini cup preview on the active ticket
+    if (isCurrent) {
+      const mx = x + w - 34;
+      const my = y + 30;
+      ctx.fillStyle = '#e4d6bf';
+      ctx.fillRect(mx, my, 20, 18);
+      ctx.strokeStyle = COLORS.mutedDark;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(mx + 0.5, my + 0.5, 19, 17);
+      ctx.fillStyle = stationById(recipe.items[0]).color;
+      ctx.fillRect(mx + 2, my + 9, 16, 7);
+      ctx.fillStyle = stationById(recipe.items[1]).color;
+      ctx.fillRect(mx + 2, my + 2, 16, 7);
+    }
+
+    // Ingredient pills (highlighting matched ingredients in the held cup for current order)
+    const remainingHeld = isCurrent ? cup.slice() : [];
+    for (let j = 0; j < recipe.items.length; j++) {
+      const itemId = recipe.items[j];
+      const station = stationById(itemId);
+      const matchIdx = remainingHeld.indexOf(itemId);
+      const matched = isCurrent && matchIdx !== -1;
+      if (matched) remainingHeld.splice(matchIdx, 1);
+
+      const dx = x + 14 + j * 88;
+      const dy = y + 54;
+      ctx.fillStyle = matched ? 'rgba(127, 176, 155, 0.25)' : 'rgba(23, 19, 16, 0.06)';
+      ctx.fillRect(dx, dy, 82, 20);
+      ctx.strokeStyle = matched ? COLORS.signal : 'rgba(136, 122, 102, 0.4)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(dx + 0.5, dy + 0.5, 81, 19);
+
+      ctx.fillStyle = station.color;
+      ctx.fillRect(dx + 5, dy + 4, 11, 11);
+      ctx.strokeStyle = COLORS.mutedDark;
+      ctx.strokeRect(dx + 5.5, dy + 4.5, 10, 10);
+
+      ctx.fillStyle = COLORS.ink;
+      ctx.font = '600 9px Consolas, monospace';
+      ctx.fillText(station.label, dx + 20, dy + 13);
+    }
+
+    if (isCurrent && level.patience > 0) {
       const ratio = clamp(patience / level.patience, 0, 1);
-      ctx.fillStyle = '#cdbda3';
-      ctx.fillRect(x + 16, y + 82, w - 32, 6);
+      ctx.fillStyle = '#c8b89f';
+      ctx.fillRect(x + 14, y + 83, w - 28, 8);
       ctx.fillStyle = ratio < 0.3 ? COLORS.hazard : COLORS.signal;
-      ctx.fillRect(x + 16, y + 82, (w - 32) * ratio, 6);
+      ctx.fillRect(x + 14, y + 83, (w - 28) * ratio, 8);
+      ctx.strokeStyle = 'rgba(23, 19, 16, 0.2)';
+      ctx.strokeRect(x + 14.5, y + 83.5, w - 29, 7);
       if (ratio < 0.28) {
         const blink = REDUCE_MOTION || Math.floor(elapsed * 5) % 2 === 0;
         ctx.fillStyle = blink ? COLORS.hazard : COLORS.accentDark;
         ctx.font = 'bold 9px Consolas, monospace';
         ctx.textAlign = 'right';
-        ctx.fillText('HURRY', x + w - 16, y + 44);
+        ctx.fillText('HURRY!', x + w - 42, y + 20);
         ctx.textAlign = 'left';
       }
+    } else if (isCurrent) {
+      ctx.fillStyle = COLORS.mutedDark;
+      ctx.font = '9px Consolas, monospace';
+      ctx.fillText('TRAINING PACE — NO TIMER', x + 14, y + 91);
     }
   }
 }
