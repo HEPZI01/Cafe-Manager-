@@ -110,6 +110,7 @@ let collectArcs = [];
 let stationPulses = {};
 let hatchFlash = 0;
 let hatchFlashColor = COLORS.signal;
+let hatchBell = 0;
 let blockerGrace = 0;
 let player = null;
 let lastTime = 0;
@@ -184,6 +185,7 @@ function loadLevel(index) {
   stationPulses = {};
   hatchFlash = 0;
   hatchFlashColor = COLORS.signal;
+  hatchBell = 0;
   blockerGrace = index === 1 ? 2 : 0;
   player = { x: 70, vx: 0, facing: 1, invuln: 0 };
 
@@ -353,7 +355,15 @@ function serve() {
     patience = level.patience;
     hatchFlash = 0.5;
     hatchFlashColor = COLORS.signal;
+    hatchBell = 0.55;
     spawnParticles(HATCH_X + 46, FLOOR - 60, COLORS.signal, 10);
+    spawnParticles(HATCH_X + 46, FLOOR - 72, COLORS.brass, 6);
+    addFloatingText(
+      HATCH_X + 48,
+      FLOOR - 88,
+      tip > 0 ? '+' + gained + ' (+' + tip + ' TIP)' : '+' + gained + ' SERVED!',
+      COLORS.signal
+    );
     playTone('serve');
     if (orderIndex >= orders.length) {
       completeLevel();
@@ -493,6 +503,7 @@ function updateEffects(dt) {
 function update(dt) {
   banner.timer = Math.max(0, banner.timer - dt);
   hatchFlash = Math.max(0, hatchFlash - dt);
+  hatchBell = Math.max(0, hatchBell - dt);
   blockerGrace = Math.max(0, blockerGrace - dt);
 
   if (runState === 'play') {
@@ -953,25 +964,78 @@ function drawStations() {
 
 function drawHatch() {
   const inRange = runState === 'play' && playerCenter() >= HATCH_X + 8;
+  const flashAlpha = clamp(hatchFlash / 0.5, 0, 1);
+
+  // Hatch floor zone indicator
+  ctx.fillStyle = inRange ? 'rgba(127, 176, 155, 0.22)' : 'rgba(239, 230, 213, 0.06)';
+  ctx.fillRect(HATCH_X + 4, FLOOR + 6, 88, 6);
+
   ctx.fillStyle = '#3a3227';
   ctx.fillRect(HATCH_X, 392, 96, 78);
   ctx.fillStyle = COLORS.ink;
   ctx.fillRect(HATCH_X + 10, 404, 76, 66);
+
+  // Warm illuminated pass-through glow when served
+  if (hatchFlash > 0 && hatchFlashColor === COLORS.signal) {
+    ctx.fillStyle = 'rgba(127, 176, 155, ' + (0.28 * flashAlpha).toFixed(3) + ')';
+    ctx.fillRect(HATCH_X + 10, 404, 76, 66);
+  }
+
   ctx.fillStyle = inRange ? COLORS.accent : COLORS.accentDark;
   ctx.fillRect(HATCH_X, 392, 96, 8);
+  ctx.fillStyle = COLORS.brass;
+  ctx.fillRect(HATCH_X, 392, 96, 2);
   ctx.fillStyle = COLORS.accentDark;
   ctx.fillRect(HATCH_X + 10, 462, 76, 4);
 
-  if (hatchFlash > 0) {
-    ctx.strokeStyle = hatchFlashColor;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(HATCH_X + 6, 398, 84, 68);
+  // Service bell on the counter edge
+  const bellLift = !REDUCE_MOTION && hatchBell > 0 ? Math.abs(Math.sin(hatchBell * 24)) * 3 : 0;
+  const bellX = HATCH_X + 78;
+  const bellY = 392 - bellLift;
+  ctx.fillStyle = COLORS.steelDark;
+  ctx.fillRect(bellX - 9, 390, 18, 2);
+  ctx.fillStyle = COLORS.brass;
+  ctx.beginPath();
+  ctx.arc(bellX, bellY - 2, 7, Math.PI, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = COLORS.cream;
+  ctx.fillRect(bellX - 1, bellY - 11, 2, 3);
+
+  if (hatchBell > 0 && !REDUCE_MOTION) {
+    const ringProgress = 1 - hatchBell / 0.55;
+    ctx.save();
+    ctx.globalAlpha = clamp(1 - ringProgress, 0, 1);
+    ctx.strokeStyle = COLORS.brass;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(bellX, bellY - 5, 10 + ringProgress * 16, Math.PI * 1.1, Math.PI * 1.9);
+    ctx.stroke();
+    ctx.restore();
   }
 
-  ctx.fillStyle = inRange ? COLORS.accent : COLORS.muted;
+  if (hatchFlash > 0) {
+    ctx.save();
+    ctx.globalAlpha = flashAlpha;
+    ctx.strokeStyle = hatchFlashColor;
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(HATCH_X + 6, 398, 84, 68);
+    ctx.restore();
+  }
+
+  ctx.fillStyle = inRange ? COLORS.signal : COLORS.muted;
   ctx.font = '600 10px Consolas, monospace';
   ctx.textAlign = 'center';
-  ctx.fillText('SERVE', HATCH_X + 48, 386);
+  ctx.fillText('SERVE', HATCH_X + 40, 385);
+  if (inRange && cup.length > 0) {
+    ctx.fillStyle = COLORS.ink;
+    ctx.fillRect(HATCH_X + 12, 354, 68, 16);
+    ctx.strokeStyle = cupMatchesCurrent() ? COLORS.signal : COLORS.accent;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(HATCH_X + 12.5, 354.5, 67, 15);
+    ctx.fillStyle = COLORS.cream;
+    ctx.font = '600 9px Consolas, monospace';
+    ctx.fillText('SPACE', HATCH_X + 46, 365);
+  }
   ctx.textAlign = 'left';
 }
 
