@@ -114,6 +114,7 @@ let banner = { text: '', timer: 0 };
 let particles = [];
 let floatingTexts = [];
 let collectArcs = [];
+let impactRings = [];
 let stationPulses = {};
 let hatchFlash = 0;
 let hatchFlashColor = COLORS.signal;
@@ -191,6 +192,7 @@ function loadLevel(index) {
   particles = [];
   floatingTexts = [];
   collectArcs = [];
+  impactRings = [];
   stationPulses = {};
   hatchFlash = 0;
   hatchFlashColor = COLORS.signal;
@@ -513,10 +515,19 @@ function updateBlockers(dt) {
     if (player.invuln > 0) continue;
     const rect = { x: player.x, y: FLOOR - PLAYER_H, w: PLAYER_W, h: PLAYER_H };
     if (blocked(rect, blocker)) {
+      const impactX = playerCenter();
+      const spilled = cup.length > 0;
       player.invuln = 1.4;
       player.x = clamp(player.x - player.facing * 46, 18, W - PLAYER_W - 18);
-      if (cup.length > 0) cup.pop();
-      spawnParticles(playerCenter(), FLOOR - 30, COLORS.hazard, 8);
+      if (spilled) cup.pop();
+      screenShake = 0.22;
+      hazardPulse = 0.42;
+      if (!REDUCE_MOTION) {
+        impactRings.push({ x: impactX, y: FLOOR - 24, life: 0.38, maxLife: 0.38 });
+      }
+      spawnParticles(impactX, FLOOR - 30, COLORS.hazard, 10);
+      spawnParticles(impactX, FLOOR - 12, COLORS.cream, 5);
+      addFloatingText(impactX, FLOOR - PLAYER_H - 22, spilled ? 'SPILL! -1' : 'STRUCK! -1', COLORS.hazard);
       playTone('bad');
       damageSatisfaction('A trolley struck the counter and spilled your cup.');
     }
@@ -560,6 +571,11 @@ function updateEffects(dt) {
     item.y += item.vy * dt;
   }
   floatingTexts = floatingTexts.filter((item) => item.life > 0);
+
+  for (const ring of impactRings) {
+    ring.life -= dt;
+  }
+  impactRings = impactRings.filter((ring) => ring.life > 0);
 }
 
 function update(dt) {
@@ -1114,6 +1130,13 @@ function drawPlayer() {
 
   ctx.save();
   if (flicker) ctx.globalAlpha = 0.45;
+  if (player.invuln > 0) {
+    ctx.strokeStyle = 'rgba(217, 164, 65, 0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, top + PLAYER_H / 2, 26, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 
   ctx.fillStyle = COLORS.steelDark;
   ctx.fillRect(cx - 10, FLOOR - 17, 7, 17);
@@ -1206,6 +1229,13 @@ function drawPlayer() {
     }
   }
   ctx.restore();
+  if (player.invuln > 0) {
+    const invRatio = clamp(player.invuln / 1.4, 0, 1);
+    ctx.fillStyle = 'rgba(23, 19, 16, 0.65)';
+    ctx.fillRect(cx - 16, FLOOR + 11, 32, 4);
+    ctx.fillStyle = COLORS.brass;
+    ctx.fillRect(cx - 16, FLOOR + 11, 32 * invRatio, 4);
+  }
 }
 
 function drawCupTray() {
@@ -1400,6 +1430,18 @@ function drawBanner() {
 }
 
 function drawEffects() {
+  for (const ring of impactRings) {
+    const progress = 1 - ring.life / ring.maxLife;
+    ctx.save();
+    ctx.globalAlpha = clamp(1 - progress, 0, 1);
+    ctx.strokeStyle = COLORS.hazard;
+    ctx.lineWidth = 2.5 - progress * 1.5;
+    ctx.beginPath();
+    ctx.arc(ring.x, ring.y, 10 + progress * 34, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   for (const arc of collectArcs) {
     const t = clamp(arc.progress, 0, 1);
     const x = arc.sx + (arc.tx - arc.sx) * t;
