@@ -1770,9 +1770,18 @@ window.addEventListener('keyup', (event) => {
   }
 });
 
-window.addEventListener('blur', () => {
+function clearTouchInputs() {
   input.left = false;
   input.right = false;
+  for (const button of document.querySelectorAll('[data-key]')) {
+    if (button.classList && typeof button.classList.toggle === 'function') {
+      button.classList.toggle('is-pressed', false);
+    }
+  }
+}
+
+window.addEventListener('blur', () => {
+  clearTouchInputs();
   paused = true;
 });
 
@@ -1784,8 +1793,7 @@ if (document.addEventListener) {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       paused = true;
-      input.left = false;
-      input.right = false;
+      clearTouchInputs();
     } else {
       paused = false;
     }
