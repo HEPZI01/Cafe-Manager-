@@ -105,6 +105,9 @@ let elapsed = 0;
 let runState = 'play';
 let banner = { text: '', timer: 0 };
 let particles = [];
+let floatingTexts = [];
+let collectArcs = [];
+let stationPulses = {};
 let hatchFlash = 0;
 let hatchFlashColor = COLORS.signal;
 let blockerGrace = 0;
@@ -170,6 +173,9 @@ function loadLevel(index) {
   runState = 'play';
   banner = { text: level.name, timer: 2 };
   particles = [];
+  floatingTexts = [];
+  collectArcs = [];
+  stationPulses = {};
   hatchFlash = 0;
   hatchFlashColor = COLORS.signal;
   blockerGrace = index === 1 ? 2 : 0;
@@ -262,13 +268,38 @@ function spawnParticles(x, y, color, count) {
   }
 }
 
+function addFloatingText(x, y, text, color) {
+  floatingTexts.push({
+    x,
+    y,
+    vy: REDUCE_MOTION ? 0 : -38,
+    life: 0.9,
+    maxLife: 0.9,
+    text,
+    color
+  });
+}
+
 function addIngredient(station) {
   if (cup.length >= 2) {
     setMessage('The cup is full. Serve it at the hatch, or press Q to dump it.');
     return;
   }
   cup.push(station.id);
-  spawnParticles(station.x, FLOOR - 70, station.color, 5);
+  stationPulses[station.id] = 0.3;
+  if (!REDUCE_MOTION) {
+    collectArcs.push({
+      sx: station.x,
+      sy: 396,
+      tx: playerCenter(),
+      ty: FLOOR - PLAYER_H - 10,
+      progress: 0,
+      duration: 0.24,
+      color: station.color
+    });
+  }
+  spawnParticles(station.x, FLOOR - 70, station.color, 8);
+  addFloatingText(station.x, FLOOR - 84, '+ ' + station.label, station.color === '#5a3a28' ? COLORS.cream : station.color);
   playTone('pick');
   const names = cup.map((id) => stationById(id).label);
   setMessage(station.label + ' added — ' + names.join(' + ') + '.');
@@ -435,6 +466,24 @@ function updateParticles(dt) {
   particles = particles.filter((particle) => particle.life > 0);
 }
 
+function updateEffects(dt) {
+  for (const id of Object.keys(stationPulses)) {
+    stationPulses[id] = Math.max(0, stationPulses[id] - dt);
+    if (stationPulses[id] <= 0) delete stationPulses[id];
+  }
+  for (const arc of collectArcs) {
+    arc.progress += dt / arc.duration;
+    arc.tx = playerCenter();
+  }
+  collectArcs = collectArcs.filter((arc) => arc.progress < 1);
+
+  for (const item of floatingTexts) {
+    item.life -= dt;
+    item.y += item.vy * dt;
+  }
+  floatingTexts = floatingTexts.filter((item) => item.life > 0);
+}
+
 function update(dt) {
   banner.timer = Math.max(0, banner.timer - dt);
   hatchFlash = Math.max(0, hatchFlash - dt);
@@ -455,6 +504,7 @@ function update(dt) {
   }
 
   updateParticles(dt);
+  updateEffects(dt);
   syncHud();
 }
 
@@ -781,6 +831,8 @@ function drawTickets() {
 function drawStations() {
   for (const station of STATIONS) {
     const inRange = runState === 'play' && Math.abs(playerCenter() - station.x) <= REACH;
+    const pulse = stationPulses[station.id] || 0;
+    const lift = !REDUCE_MOTION && pulse > 0 ? Math.sin((pulse / 0.3) * Math.PI) * 6 : 0;
     const x = station.x;
 
     // Floor reach pad
@@ -788,6 +840,9 @@ function drawStations() {
     ctx.fillRect(x - REACH, FLOOR + 6, REACH * 2, 6);
     ctx.fillStyle = inRange ? COLORS.accent : 'rgba(239, 230, 213, 0.2)';
     ctx.fillRect(x - REACH, FLOOR + 9, REACH * 2, 2);
+
+    ctx.save();
+    if (lift > 0) ctx.translate(0, -lift);
 
     // Canister pedestal & shadow
     ctx.fillStyle = 'rgba(23, 19, 16, 0.45)';
@@ -886,6 +941,7 @@ function drawStations() {
       }
     }
     ctx.textAlign = 'left';
+    ctx.restore();
   }
 }
 
@@ -1046,6 +1102,34 @@ function drawBanner() {
   ctx.globalAlpha = 1;
 }
 
+function drawEffects() {
+  for (const arc of collectArcs) {
+    const t = clamp(arc.progress, 0, 1);
+    const x = arc.sx + (arc.tx - arc.sx) * t;
+    const y = arc.sy + (arc.ty - arc.sy) * t - Math.sin(t * Math.PI) * 42;
+    ctx.fillStyle = arc.color;
+    ctx.beginPath();
+    ctx.arc(x, y, 6 - t * 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = COLORS.cream;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  for (const item of floatingTexts) {
+    ctx.save();
+    ctx.globalAlpha = clamp(item.life / item.maxLife, 0, 1);
+    ctx.font = '700 11px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = COLORS.ink;
+    ctx.fillText(item.text, item.x + 1, item.y + 1);
+    ctx.fillStyle = item.color;
+    ctx.fillText(item.text, item.x, item.y);
+    ctx.restore();
+  }
+  ctx.textAlign = 'left';
+}
+
 function draw() {
   drawBackground();
   drawWallDecor();
@@ -1055,6 +1139,7 @@ function draw() {
   drawBlockers();
   drawPlayer();
   drawParticles();
+  drawEffects();
   drawBanner();
   drawOverlay();
 }
