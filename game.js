@@ -714,31 +714,111 @@ function drawTickets() {
 function drawStations() {
   for (const station of STATIONS) {
     const inRange = runState === 'play' && Math.abs(playerCenter() - station.x) <= REACH;
+    const x = station.x;
 
-    ctx.fillStyle = inRange ? COLORS.accent : 'rgba(239, 230, 213, 0.16)';
-    ctx.fillRect(station.x - REACH, FLOOR + 9, REACH * 2, 2);
+    // Floor reach pad
+    ctx.fillStyle = inRange ? 'rgba(201, 106, 69, 0.22)' : 'rgba(239, 230, 213, 0.06)';
+    ctx.fillRect(x - REACH, FLOOR + 6, REACH * 2, 6);
+    ctx.fillStyle = inRange ? COLORS.accent : 'rgba(239, 230, 213, 0.2)';
+    ctx.fillRect(x - REACH, FLOOR + 9, REACH * 2, 2);
 
-    ctx.fillStyle = '#3a3227';
-    ctx.fillRect(station.x - 38, 400, 76, 70);
+    // Canister pedestal & shadow
+    ctx.fillStyle = 'rgba(23, 19, 16, 0.45)';
+    ctx.fillRect(x - 42, 466, 84, 4);
+    ctx.fillStyle = '#332b22';
+    ctx.fillRect(x - 38, 400, 76, 70);
+    ctx.fillStyle = '#473c2f';
+    ctx.fillRect(x - 38, 400, 76, 3);
+
+    // Colored canister body with specular highlight
     ctx.fillStyle = station.color;
-    ctx.fillRect(station.x - 30, 408, 60, 42);
-    ctx.fillStyle = 'rgba(23, 19, 16, 0.18)';
-    ctx.fillRect(station.x - 30, 408, 60, 5);
-    ctx.fillStyle = '#5c4c3a';
-    ctx.fillRect(station.x - 36, 394, 72, 8);
+    ctx.fillRect(x - 30, 408, 60, 42);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.fillRect(x - 27, 410, 8, 38);
+    ctx.fillStyle = 'rgba(23, 19, 16, 0.22)';
+    ctx.fillRect(x - 30, 408, 60, 5);
+    ctx.fillRect(x + 22, 408, 8, 42);
 
+    // Station-specific canister top & fixture details
+    ctx.fillStyle = '#5c4c3a';
+    ctx.fillRect(x - 36, 394, 72, 8);
+    ctx.fillStyle = COLORS.brass;
+    ctx.fillRect(x - 34, 394, 68, 2);
+
+    if (station.id === 'beans') {
+      // Hopper cone + coffee bean specks
+      ctx.fillStyle = '#4d3a29';
+      ctx.beginPath();
+      ctx.moveTo(x - 24, 394);
+      ctx.lineTo(x - 16, 376);
+      ctx.lineTo(x + 16, 376);
+      ctx.lineTo(x + 24, 394);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#2d1c12';
+      ctx.fillRect(x - 18, 373, 36, 4);
+      ctx.fillStyle = '#3f2618';
+      ctx.beginPath();
+      ctx.arc(x - 7, 425, 4, 0, Math.PI * 2);
+      ctx.arc(x + 4, 429, 4, 0, Math.PI * 2);
+      ctx.arc(x + 9, 421, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (station.id === 'milk') {
+      // Chilled dispenser cap & pouring spout
+      ctx.fillStyle = '#d7d1c5';
+      ctx.fillRect(x - 14, 381, 28, 13);
+      ctx.fillStyle = COLORS.signal;
+      ctx.fillRect(x - 10, 385, 20, 4);
+      ctx.fillStyle = '#cfc7b8';
+      ctx.fillRect(x + 14, 387, 10, 4);
+      ctx.fillRect(x + 21, 387, 4, 8);
+    } else if (station.id === 'water') {
+      // Brass boiler dome & sight glass gauge
+      ctx.fillStyle = '#5b7985';
+      ctx.beginPath();
+      ctx.arc(x, 394, 17, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = COLORS.brass;
+      ctx.fillRect(x - 4, 373, 8, 5);
+      ctx.fillStyle = '#223138';
+      ctx.fillRect(x + 10, 414, 7, 28);
+      ctx.fillStyle = '#a7d2e0';
+      ctx.fillRect(x + 12, 418, 3, 20);
+    } else if (station.id === 'cocoa') {
+      // Shaker tin lid & cocoa emblem stripe
+      ctx.fillStyle = '#7b553d';
+      ctx.fillRect(x - 18, 382, 36, 12);
+      ctx.fillStyle = COLORS.brass;
+      ctx.fillRect(x - 18, 382, 36, 3);
+      ctx.fillStyle = '#8b5e42';
+      ctx.fillRect(x - 24, 423, 48, 6);
+    }
+
+    // Label nameplate
     ctx.fillStyle = COLORS.ink;
-    ctx.fillRect(station.x - 38, 450, 76, 20);
+    ctx.fillRect(x - 38, 450, 76, 20);
+    ctx.strokeStyle = inRange ? COLORS.accent : '#4e4234';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - 37.5, 450.5, 75, 19);
     ctx.fillStyle = inRange ? COLORS.accent : COLORS.cream;
     ctx.font = '600 10px Consolas, monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(station.label, station.x, 464);
-    ctx.textAlign = 'left';
+    ctx.fillText(station.label, x, 464);
 
     if (inRange) {
       ctx.fillStyle = COLORS.accent;
-      ctx.fillRect(station.x - 38, 391, 76, 3);
+      ctx.fillRect(x - 38, 391, 76, 3);
+      if (cup.length < 2) {
+        ctx.fillStyle = COLORS.ink;
+        ctx.fillRect(x - 28, 354, 56, 16);
+        ctx.strokeStyle = COLORS.accent;
+        ctx.strokeRect(x - 27.5, 354.5, 55, 15);
+        ctx.fillStyle = COLORS.cream;
+        ctx.font = '600 9px Consolas, monospace';
+        ctx.fillText('SPACE', x, 365);
+      }
     }
+    ctx.textAlign = 'left';
   }
 }
 
