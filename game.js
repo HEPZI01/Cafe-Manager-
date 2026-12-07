@@ -462,11 +462,7 @@ function drawBackground() {
   ctx.fillStyle = COLORS.wall;
   ctx.fillRect(0, 0, W, FLOOR);
 
-  ctx.fillStyle = COLORS.wallLight;
-  ctx.fillRect(0, 168, W, 2);
-  ctx.fillStyle = 'rgba(23, 19, 16, 0.16)';
-  ctx.fillRect(0, 172, W, 10);
-
+  // Subtle tile grid above the dado rail and vertical wood slats below
   ctx.strokeStyle = COLORS.wallLine;
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -474,64 +470,187 @@ function drawBackground() {
     ctx.moveTo(x + 0.5, 0);
     ctx.lineTo(x + 0.5, FLOOR);
   }
+  for (let y = 188; y < 356; y += 36) {
+    ctx.moveTo(0, y + 0.5);
+    ctx.lineTo(W, y + 0.5);
+  }
   ctx.stroke();
 
+  // Warm wainscot paneling behind the stations
+  ctx.fillStyle = '#262018';
+  ctx.fillRect(0, 356, W, FLOOR - 356);
+  ctx.fillStyle = '#4f4132';
+  ctx.fillRect(0, 354, W, 4);
+  ctx.fillStyle = 'rgba(23, 19, 16, 0.25)';
+  ctx.fillRect(0, 358, W, 6);
+  for (let x = 16; x < W; x += 32) {
+    ctx.fillStyle = 'rgba(239, 230, 213, 0.03)';
+    ctx.fillRect(x, 364, 1, FLOOR - 368);
+  }
+
+  // Ticket rail shadow band
+  ctx.fillStyle = COLORS.wallLight;
+  ctx.fillRect(0, 168, W, 2);
+  ctx.fillStyle = 'rgba(23, 19, 16, 0.16)';
+  ctx.fillRect(0, 172, W, 10);
+
+  // Warm oak floor planks
   ctx.fillStyle = COLORS.floor;
   ctx.fillRect(0, FLOOR, W, H - FLOOR);
   ctx.fillStyle = COLORS.floorTop;
   ctx.fillRect(0, FLOOR, W, 5);
-  ctx.fillStyle = 'rgba(23, 19, 16, 0.22)';
+  ctx.fillStyle = 'rgba(23, 19, 16, 0.28)';
+  ctx.fillRect(0, FLOOR + 5, W, 3);
+  ctx.fillStyle = 'rgba(23, 19, 16, 0.2)';
   for (let x = 24; x < W; x += 96) {
-    ctx.fillRect(x, FLOOR + 14, 2, H - FLOOR - 14);
+    ctx.fillRect(x, FLOOR + 12, 2, H - FLOOR - 12);
+    ctx.fillRect(x + 48, FLOOR + 34, 2, H - FLOOR - 34);
   }
+  ctx.fillRect(0, FLOOR + 34, W, 2);
 }
 
 function drawWallDecor() {
+  // Pendant lamps casting soft warm light cones
+  for (const lx of [226, 484, 780]) {
+    ctx.fillStyle = 'rgba(217, 164, 65, 0.045)';
+    ctx.beginPath();
+    ctx.moveTo(lx - 14, 24);
+    ctx.lineTo(lx + 14, 24);
+    ctx.lineTo(lx + 86, 354);
+    ctx.lineTo(lx - 86, 354);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = COLORS.wallLine;
+    ctx.fillRect(lx - 1, 0, 2, 16);
+    ctx.fillStyle = COLORS.brass;
+    ctx.beginPath();
+    ctx.moveTo(lx - 16, 26);
+    ctx.lineTo(lx + 16, 26);
+    ctx.lineTo(lx + 8, 15);
+    ctx.lineTo(lx - 8, 15);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 242, 200, 0.65)';
+    ctx.fillRect(lx - 6, 26, 12, 3);
+  }
+
+  // Framed cafe chalkboard menu
+  const bx = 352;
+  const by = 210;
+  const bw = 256;
+  const bh = 114;
+  ctx.fillStyle = '#534332';
+  ctx.fillRect(bx - 5, by - 5, bw + 10, bh + 10);
+  ctx.fillStyle = '#1d2420';
+  ctx.fillRect(bx, by, bw, bh);
+  ctx.strokeStyle = 'rgba(239, 230, 213, 0.14)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(bx + 6.5, by + 6.5, bw - 13, bh - 13);
+
+  ctx.fillStyle = COLORS.brass;
+  ctx.font = '600 10px Consolas, monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('HOUSE ROAST & POUR MENU', bx + bw / 2, by + 24);
+  ctx.fillStyle = 'rgba(239, 230, 213, 0.2)';
+  ctx.fillRect(bx + 24, by + 31, bw - 48, 1);
+
+  const menuItems = [
+    ['Espresso', 'Beans + Water'],
+    ['Latte', 'Beans + Milk'],
+    ['Mocha', 'Cocoa + Milk'],
+    ['Cacao Tea', 'Water + Cocoa']
+  ];
+  ctx.font = '10px Consolas, monospace';
+  for (let i = 0; i < menuItems.length; i++) {
+    const rowY = by + 48 + i * 17;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = COLORS.cream;
+    ctx.fillText(menuItems[i][0], bx + 22, rowY);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = COLORS.muted;
+    ctx.fillText(menuItems[i][1], bx + bw - 22, rowY);
+  }
+  ctx.textAlign = 'left';
+
+  // Brass wall clock
   const cx = 858;
   const cy = 258;
+  ctx.fillStyle = COLORS.brass;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 35, 0, Math.PI * 2);
+  ctx.fill();
   ctx.fillStyle = COLORS.wallLine;
   ctx.beginPath();
-  ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 32, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = COLORS.ticketDim;
   ctx.beginPath();
-  ctx.arc(cx, cy, 29, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 28, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.strokeStyle = COLORS.mutedDark;
   ctx.lineWidth = 1;
   for (let i = 0; i < 12; i++) {
     const angle = (i / 12) * Math.PI * 2;
-    const inner = i % 3 === 0 ? 21 : 24;
+    const inner = i % 3 === 0 ? 20 : 24;
     ctx.beginPath();
     ctx.moveTo(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner);
-    ctx.lineTo(cx + Math.cos(angle) * 27, cy + Math.sin(angle) * 27);
+    ctx.lineTo(cx + Math.cos(angle) * 26, cy + Math.sin(angle) * 26);
     ctx.stroke();
   }
-  const seconds = (elapsed % 60) / 60 * Math.PI * 2 - Math.PI / 2;
-  ctx.strokeStyle = COLORS.ink;
+  const minuteAngle = (elapsed / 3600) * Math.PI * 2 - Math.PI / 2;
+  ctx.strokeStyle = COLORS.mutedDark;
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(cx, cy);
-  ctx.lineTo(cx + Math.cos(seconds) * 17, cy + Math.sin(seconds) * 17);
+  ctx.lineTo(cx + Math.cos(minuteAngle) * 13, cy + Math.sin(minuteAngle) * 13);
   ctx.stroke();
-  ctx.fillStyle = COLORS.ink;
+
+  const seconds = (elapsed % 60) / 60 * Math.PI * 2 - Math.PI / 2;
+  ctx.strokeStyle = COLORS.ink;
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.arc(cx, cy, 2, 0, Math.PI * 2);
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.cos(seconds) * 18, cy + Math.sin(seconds) * 18);
+  ctx.stroke();
+  ctx.fillStyle = COLORS.accent;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 2.5, 0, Math.PI * 2);
   ctx.fill();
 
+  // Shelves with mugs, brackets, and a small potted cafe plant
   for (const shelf of [{ x: 58, w: 190 }, { x: 690, w: 160 }]) {
+    ctx.fillStyle = '#5a4937';
+    ctx.fillRect(shelf.x, 333, shelf.w, 6);
     ctx.fillStyle = COLORS.wallLine;
-    ctx.fillRect(shelf.x, 334, shelf.w, 5);
+    ctx.fillRect(shelf.x + 14, 339, 5, 10);
+    ctx.fillRect(shelf.x + shelf.w - 19, 339, 5, 10);
+
     for (let i = 0; i < 3; i++) {
-      const mx = shelf.x + 26 + i * 54;
-      ctx.fillStyle = COLORS.wallLight;
-      ctx.fillRect(mx, 306, 20, 24);
+      const mx = shelf.x + 24 + i * 52;
+      if (shelf.x < 100 && i === 0) {
+        // Potted plant on left shelf
+        ctx.fillStyle = COLORS.accentDark;
+        ctx.fillRect(mx, 314, 22, 19);
+        ctx.fillStyle = COLORS.accent;
+        ctx.fillRect(mx - 2, 311, 26, 4);
+        ctx.fillStyle = COLORS.signal;
+        ctx.beginPath();
+        ctx.arc(mx + 6, 305, 6, 0, Math.PI * 2);
+        ctx.arc(mx + 15, 303, 7, 0, Math.PI * 2);
+        ctx.arc(mx + 11, 297, 5, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
+      ctx.fillStyle = i % 2 === 0 ? COLORS.wallLight : '#4d4133';
+      ctx.fillRect(mx, 307, 20, 26);
       ctx.fillStyle = COLORS.mutedDark;
-      ctx.fillRect(mx, 306, 20, 4);
+      ctx.fillRect(mx, 307, 20, 4);
       ctx.strokeStyle = COLORS.mutedDark;
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(mx + 22, 318, 5, -Math.PI / 2, Math.PI / 2);
+      ctx.arc(mx + 22, 319, 5, -Math.PI / 2, Math.PI / 2);
       ctx.stroke();
     }
   }
