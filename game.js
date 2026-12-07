@@ -152,6 +152,12 @@ function currentRecipe() {
   return RECIPES[orders[orderIndex]];
 }
 
+function cupMatchesCurrent() {
+  const recipe = currentRecipe();
+  if (!recipe || cup.length !== recipe.items.length) return false;
+  return recipe.items.slice().sort().join(',') === cup.slice().sort().join(',');
+}
+
 function playerCenter() {
   return player.x + PLAYER_W / 2;
 }
@@ -1004,28 +1010,118 @@ function drawPlayer() {
   ctx.fillRect(cx + (player.facing > 0 ? 4 : -6), top + 12, 2, 2);
 
   if (cup.length > 0) {
+    const matches = cupMatchesCurrent();
+    const full = cup.length === 2;
+    const cupX = cx - 15;
+    const cupY = top - 23;
+
+    // Saucer
+    ctx.fillStyle = COLORS.cream;
+    ctx.fillRect(cx - 19, cupY + 18, 38, 3);
+    ctx.fillStyle = COLORS.mutedDark;
+    ctx.fillRect(cx - 14, cupY + 21, 28, 1);
+
+    // Porcelain cup body
     ctx.fillStyle = COLORS.ticket;
-    ctx.fillRect(cx - 14, top - 18, 28, 16);
-    ctx.strokeStyle = COLORS.mutedDark;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(cx - 14.5, top - 18.5, 29, 17);
+    ctx.fillRect(cupX, cupY, 30, 18);
+    ctx.strokeStyle = full ? (matches ? COLORS.signal : COLORS.hazard) : COLORS.mutedDark;
+    ctx.lineWidth = full ? 1.8 : 1;
+    ctx.strokeRect(cupX + 0.5, cupY + 0.5, 29, 17);
+
+    // Cup handle
     ctx.strokeStyle = COLORS.ticket;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(cx + 17, top - 10, 4, -Math.PI / 2, Math.PI / 2);
+    ctx.arc(cupX + 32, cupY + 9, 4.5, -Math.PI / 2, Math.PI / 2);
     ctx.stroke();
-    for (let i = 0; i < cup.length; i++) {
-      ctx.fillStyle = stationById(cup[i]).color;
-      ctx.fillRect(cx - 10 + i * 10, top - 13, 8, 8);
+
+    // Layered ingredient liquid fill
+    if (cup[0]) {
+      ctx.fillStyle = stationById(cup[0]).color;
+      ctx.fillRect(cupX + 3, cupY + 10, 24, 6);
     }
-    if (cup.length === 2) {
-      ctx.fillStyle = COLORS.brass;
-      ctx.font = '9px Consolas, monospace';
+    if (cup[1]) {
+      ctx.fillStyle = stationById(cup[1]).color;
+      ctx.fillRect(cupX + 3, cupY + 3, 24, 7);
+    } else {
+      ctx.fillStyle = 'rgba(23, 19, 16, 0.12)';
+      ctx.fillRect(cupX + 3, cupY + 3, 24, 7);
+    }
+
+    // Gentle rising steam wisps
+    if (!REDUCE_MOTION) {
+      const wave = Math.sin(elapsed * 6) * 2;
+      ctx.strokeStyle = 'rgba(239, 230, 213, 0.55)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(cx - 5, cupY - 2);
+      ctx.lineTo(cx - 5 + wave, cupY - 9);
+      ctx.moveTo(cx + 5, cupY - 3);
+      ctx.lineTo(cx + 5 - wave, cupY - 10);
+      ctx.stroke();
+    }
+
+    if (full) {
+      ctx.fillStyle = COLORS.ink;
+      ctx.fillRect(cx - 26, cupY - 22, 52, 14);
+      ctx.strokeStyle = matches ? COLORS.signal : COLORS.hazard;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(cx - 25.5, cupY - 21.5, 51, 13);
+      ctx.fillStyle = matches ? COLORS.signal : COLORS.hazard;
+      ctx.font = 'bold 9px Consolas, monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('FULL', cx, top - 24);
+      ctx.fillText(matches ? 'READY' : 'DUMP [Q]', cx, cupY - 12);
       ctx.textAlign = 'left';
     }
   }
   ctx.restore();
+}
+
+function drawCupTray() {
+  const x = 18;
+  const y = 46;
+  const w = 112;
+  const h = 104;
+  ctx.fillStyle = 'rgba(23, 19, 16, 0.72)';
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = COLORS.wallLine;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+
+  ctx.fillStyle = COLORS.brass;
+  ctx.font = '600 9px Consolas, monospace';
+  ctx.fillText('YOUR CUP', x + 10, y + 18);
+
+  for (let i = 0; i < 2; i++) {
+    const sy = y + 28 + i * 28;
+    const ingId = cup[i];
+    ctx.fillStyle = ingId ? 'rgba(239, 230, 213, 0.08)' : 'rgba(239, 230, 213, 0.03)';
+    ctx.fillRect(x + 10, sy, w - 20, 22);
+    ctx.strokeStyle = ingId ? COLORS.mutedDark : 'rgba(70, 59, 46, 0.6)';
+    ctx.strokeRect(x + 10.5, sy + 0.5, w - 21, 21);
+    if (ingId) {
+      const station = stationById(ingId);
+      ctx.fillStyle = station.color;
+      ctx.fillRect(x + 15, sy + 5, 12, 12);
+      ctx.fillStyle = COLORS.cream;
+      ctx.font = '600 10px Consolas, monospace';
+      ctx.fillText(station.label, x + 33, sy + 15);
+    } else {
+      ctx.fillStyle = COLORS.mutedDark;
+      ctx.font = '9px Consolas, monospace';
+      ctx.fillText('SLOT ' + (i + 1), x + 16, sy + 14);
+    }
+  }
+
+  ctx.font = '600 9px Consolas, monospace';
+  if (cup.length === 2) {
+    const matches = cupMatchesCurrent();
+    ctx.fillStyle = matches ? COLORS.signal : COLORS.hazard;
+    ctx.fillText(matches ? 'SERVE AT HATCH' : 'PRESS Q TO DUMP', x + 10, y + 96);
+  } else {
+    ctx.fillStyle = COLORS.muted;
+    ctx.fillText(cup.length + ' / 2 ADDED', x + 10, y + 96);
+  }
 }
 
 function drawBlockers() {
@@ -1133,6 +1229,7 @@ function drawEffects() {
 function draw() {
   drawBackground();
   drawWallDecor();
+  drawCupTray();
   drawTickets();
   drawStations();
   drawHatch();
