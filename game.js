@@ -81,6 +81,7 @@ const dom = {
   orders: document.getElementById('orders'),
   time: document.getElementById('time'),
   score: document.getElementById('score'),
+  scoreDelta: document.getElementById('score-delta'),
   best: document.getElementById('best'),
   satisfaction: document.getElementById('satisfaction'),
   objective: document.getElementById('objective'),
@@ -101,6 +102,10 @@ let timeLeft = 0;
 let patience = 0;
 let score = 0;
 let bestScore = 0;
+let lastDisplayedScore = 0;
+let scoreGainText = '';
+let scoreGainTimer = 0;
+let isNewBest = false;
 let elapsed = 0;
 let runState = 'play';
 let banner = { text: '', timer: 0 };
@@ -206,6 +211,10 @@ function restartLevel() {
 
 function startRun() {
   score = 0;
+  lastDisplayedScore = 0;
+  scoreGainText = '';
+  scoreGainTimer = 0;
+  isNewBest = false;
   loadLevel(0);
 }
 
@@ -236,8 +245,21 @@ function syncHud() {
   dom.orders.textContent = Math.min(orderIndex, orders.length) + ' / ' + orders.length;
   dom.time.textContent = formatTime(timeLeft);
   dom.time.classList.toggle('low', runState === 'play' && timeLeft <= 15);
+  const currentFloorScore = Math.floor(score);
+  if (currentFloorScore > lastDisplayedScore) {
+    scoreGainText = '+' + (currentFloorScore - lastDisplayedScore);
+    scoreGainTimer = 1.4;
+    lastDisplayedScore = currentFloorScore;
+  } else if (currentFloorScore < lastDisplayedScore) {
+    lastDisplayedScore = currentFloorScore;
+    scoreGainText = '';
+    scoreGainTimer = 0;
+  }
   dom.score.textContent = padScore(score);
-  dom.best.textContent = 'BEST ' + padScore(bestScore);
+  dom.score.classList.toggle('score-pop', scoreGainTimer > 1.0);
+  if (dom.scoreDelta) dom.scoreDelta.textContent = scoreGainTimer > 0 ? scoreGainText : '';
+  dom.best.textContent = (isNewBest ? 'NEW BEST ' : 'BEST ') + padScore(bestScore);
+  dom.best.classList.toggle('new-best', isNewBest);
 
   let hearts = '';
   for (let i = 0; i < 3; i++) {
@@ -263,6 +285,7 @@ function saveBest() {
   const total = Math.floor(score);
   if (total > bestScore) {
     bestScore = total;
+    isNewBest = true;
     try { localStorage.setItem('cafeManagerBest', String(bestScore)); } catch (error) { /* storage may be unavailable */ }
   }
 }
@@ -517,6 +540,7 @@ function update(dt) {
   hatchBell = Math.max(0, hatchBell - dt);
   screenShake = Math.max(0, screenShake - dt);
   hazardPulse = Math.max(0, hazardPulse - dt);
+  scoreGainTimer = Math.max(0, scoreGainTimer - dt);
   blockerGrace = Math.max(0, blockerGrace - dt);
 
   if (runState === 'play') {
@@ -1242,22 +1266,48 @@ function drawParticles() {
 
 function drawOverlay() {
   if (runState === 'play') return;
-  ctx.fillStyle = 'rgba(23, 19, 16, 0.74)';
+  ctx.fillStyle = 'rgba(23, 19, 16, 0.78)';
   ctx.fillRect(0, 0, W, H);
+
+  const cw = 390;
+  const ch = 196;
+  const cx = W / 2 - cw / 2;
+  const cy = H / 2 - ch / 2;
+  ctx.fillStyle = '#262019';
+  ctx.fillRect(cx, cy, cw, ch);
   ctx.fillStyle = runState === 'win' ? COLORS.signal : COLORS.hazard;
-  ctx.font = '700 34px "Segoe UI", Arial, sans-serif';
+  ctx.fillRect(cx, cy, cw, 4);
+  ctx.strokeStyle = COLORS.wallLine;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(cx + 0.5, cy + 0.5, cw - 1, ch - 1);
+
   ctx.textAlign = 'center';
-  ctx.fillText(runState === 'win' ? 'Shift Complete' : 'Shift Failed', W / 2, 248);
+  ctx.fillStyle = runState === 'win' ? COLORS.signal : COLORS.hazard;
+  ctx.font = '700 32px "Segoe UI", Arial, sans-serif';
+  ctx.fillText(runState === 'win' ? 'Shift Complete' : 'Shift Failed', W / 2, cy + 52);
+
   ctx.fillStyle = COLORS.cream;
-  ctx.font = '13px Consolas, monospace';
-  ctx.fillText(runState === 'win' ? 'Score ' + padScore(score) + '  |  Best ' + padScore(bestScore) : 'Orders delivered: ' + orderIndex, W / 2, 282);
+  ctx.font = '600 14px Consolas, monospace';
   if (runState === 'win') {
+    ctx.fillText('SCORE ' + padScore(score) + '   |   BEST ' + padScore(bestScore), W / 2, cy + 88);
+    if (isNewBest) {
+      ctx.fillStyle = COLORS.brass;
+      ctx.font = '700 11px Consolas, monospace';
+      ctx.fillText('NEW PERSONAL BEST!', W / 2, cy + 110);
+    }
     ctx.fillStyle = COLORS.signal;
-    ctx.font = '11px Consolas, monospace';
-    ctx.fillText('Satisfaction kept: ' + satisfaction + ' / 3', W / 2, 302);
+    ctx.font = '12px Consolas, monospace';
+    ctx.fillText('Satisfaction kept: ' + satisfaction + ' / 3', W / 2, cy + 134);
+  } else {
+    ctx.fillText('Orders delivered: ' + orderIndex + '   |   Score: ' + padScore(score), W / 2, cy + 92);
+    ctx.fillStyle = COLORS.muted;
+    ctx.font = '12px Consolas, monospace';
+    ctx.fillText('Best score: ' + padScore(bestScore), W / 2, cy + 118);
   }
+
   ctx.fillStyle = COLORS.muted;
-  ctx.fillText('Press R to restart', W / 2, 312);
+  ctx.font = '12px Consolas, monospace';
+  ctx.fillText('Press R to restart', W / 2, cy + 168);
   ctx.textAlign = 'left';
 }
 

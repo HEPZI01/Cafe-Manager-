@@ -536,8 +536,27 @@ canvas {
 
 .status-grid div { min-width: 0; }
 .status-grid span { display: block; margin-bottom: 3px; color: var(--muted); font-size: 11px; }
-.status-grid strong { font-family: Consolas, monospace; font-size: 17px; font-weight: 400; }
+.status-grid strong {
+  display: inline-block;
+  font-family: Consolas, monospace;
+  font-size: 17px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  transition: transform 0.18s ease, color 0.18s ease;
+}
+.status-grid strong.score-pop {
+  color: var(--brass);
+  transform: scale(1.08);
+}
+.score-delta {
+  margin-left: 5px;
+  color: var(--signal);
+  font-family: Consolas, monospace;
+  font-size: 10px;
+  font-weight: 600;
+}
 .status-grid em { display: block; margin-top: 3px; color: var(--muted); font-family: Consolas, monospace; font-size: 10px; font-style: normal; }
+.status-grid em.new-best { color: var(--brass); font-weight: 600; }
 .status-grid strong.low { color: var(--hazard); }
 
 .patience { margin-top: 10px !important; color: var(--brass) !important; font-size: 11px !important; }
