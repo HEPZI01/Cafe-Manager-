@@ -80,6 +80,7 @@ const dom = {
   level: document.getElementById('level'),
   orders: document.getElementById('orders'),
   time: document.getElementById('time'),
+  timeBar: document.getElementById('time-bar'),
   score: document.getElementById('score'),
   scoreDelta: document.getElementById('score-delta'),
   best: document.getElementById('best'),
@@ -245,7 +246,18 @@ function syncHud() {
   dom.level.textContent = (levelIndex + 1) + ' / 2';
   dom.orders.textContent = Math.min(orderIndex, orders.length) + ' / ' + orders.length;
   dom.time.textContent = formatTime(timeLeft);
-  dom.time.classList.toggle('low', runState === 'play' && timeLeft <= 15);
+  const timeRatio = level && level.duration > 0 ? clamp(timeLeft / level.duration, 0, 1) : 1;
+  const isTimeWarn = runState === 'play' && timeLeft <= 45 && timeLeft > 15;
+  const isTimeLow = runState === 'play' && timeLeft <= 15;
+  dom.time.classList.toggle('warn', isTimeWarn);
+  dom.time.classList.toggle('low', isTimeLow);
+  if (dom.timeBar) {
+    if (dom.timeBar.style) dom.timeBar.style.width = (timeRatio * 100).toFixed(1) + '%';
+    if (dom.timeBar.classList) {
+      dom.timeBar.classList.toggle('warn', isTimeWarn);
+      dom.timeBar.classList.toggle('low', isTimeLow);
+    }
+  }
   const currentFloorScore = Math.floor(score);
   if (currentFloorScore > lastDisplayedScore) {
     scoreGainText = '+' + (currentFloorScore - lastDisplayedScore);
@@ -1397,6 +1409,36 @@ function drawSatisfactionHud() {
   }
 }
 
+function drawShiftClockHud() {
+  const x = 852;
+  const y = 98;
+  const w = 90;
+  const h = 52;
+  const ratio = level && level.duration > 0 ? clamp(timeLeft / level.duration, 0, 1) : 1;
+  const urgent = runState === 'play' && timeLeft <= 15;
+  const warn = runState === 'play' && timeLeft <= 45 && !urgent;
+  const barColor = urgent ? COLORS.hazard : warn ? COLORS.brass : COLORS.signal;
+
+  ctx.fillStyle = 'rgba(23, 19, 16, 0.72)';
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = urgent ? COLORS.hazard : COLORS.wallLine;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+
+  ctx.fillStyle = COLORS.muted;
+  ctx.font = '600 9px Consolas, monospace';
+  ctx.fillText('SHIFT TIME', x + 10, y + 16);
+
+  ctx.fillStyle = urgent ? COLORS.hazard : COLORS.cream;
+  ctx.font = '700 13px Consolas, monospace';
+  ctx.fillText(formatTime(timeLeft), x + 10, y + 34);
+
+  ctx.fillStyle = '#3a3126';
+  ctx.fillRect(x + 10, y + 40, w - 20, 5);
+  ctx.fillStyle = barColor;
+  ctx.fillRect(x + 10, y + 40, (w - 20) * ratio, 5);
+}
+
 function draw() {
   ctx.save();
   if (screenShake > 0 && !REDUCE_MOTION) {
@@ -1409,6 +1451,7 @@ function draw() {
   drawWallDecor();
   drawCupTray();
   drawSatisfactionHud();
+  drawShiftClockHud();
   drawTickets();
   drawStations();
   drawHatch();

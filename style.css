@@ -557,7 +557,36 @@ canvas {
 }
 .status-grid em { display: block; margin-top: 3px; color: var(--muted); font-family: Consolas, monospace; font-size: 10px; font-style: normal; }
 .status-grid em.new-best { color: var(--brass); font-weight: 600; }
-.status-grid strong.low { color: var(--hazard); }
+.status-grid strong.warn { color: var(--brass); }
+.status-grid strong.low {
+  color: var(--hazard);
+  animation: timerUrgent 0.85s ease-in-out infinite;
+}
+
+.time-track {
+  margin-top: 6px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(23, 19, 16, 0.7);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.time-track i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--signal);
+  transition: width 0.2s linear, background-color 0.25s ease;
+}
+
+.time-track i.warn { background: var(--brass); }
+.time-track i.low { background: var(--hazard); }
+
+@keyframes timerUrgent {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
 
 .patience { margin-top: 10px !important; color: var(--brass) !important; font-size: 11px !important; }
 
