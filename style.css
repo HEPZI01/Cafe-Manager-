@@ -561,9 +561,75 @@ canvas {
 
 .patience { margin-top: 10px !important; color: var(--brass) !important; font-size: 11px !important; }
 
-.satisfaction { display: flex; gap: 5px; }
-.satisfaction i { display: block; width: 38px; height: 8px; background: var(--signal); }
-.satisfaction i.empty { background: var(--line); }
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.section-head h2 {
+  margin: 0;
+}
+
+.satisfaction-label {
+  color: var(--signal);
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 11px;
+}
+
+.satisfaction-label.mid { color: var(--brass); }
+.satisfaction-label.low { color: var(--hazard); }
+
+.satisfaction {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.satisfaction .sat-pip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 26px;
+  border: 1px solid rgba(127, 176, 155, 0.45);
+  border-radius: 5px;
+  background: rgba(127, 176, 155, 0.16);
+  color: var(--signal);
+  transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.satisfaction .sat-pip svg {
+  width: 15px;
+  height: 15px;
+}
+
+.satisfaction.mid .sat-pip:not(.empty) {
+  border-color: rgba(217, 164, 65, 0.55);
+  background: rgba(217, 164, 65, 0.16);
+  color: var(--brass);
+}
+
+.satisfaction.low .sat-pip:not(.empty) {
+  border-color: rgba(212, 87, 63, 0.7);
+  background: rgba(212, 87, 63, 0.2);
+  color: var(--hazard);
+  animation: satPulse 1.1s ease-in-out infinite;
+}
+
+.satisfaction .sat-pip.empty {
+  border-color: var(--line);
+  background: rgba(23, 19, 16, 0.45);
+  color: #4f4437;
+  transform: scale(0.94);
+}
+
+@keyframes satPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
 
 dl { margin: 0; font-size: 12px; }
 dl div { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; }

@@ -84,6 +84,7 @@ const dom = {
   scoreDelta: document.getElementById('score-delta'),
   best: document.getElementById('best'),
   satisfaction: document.getElementById('satisfaction'),
+  satisfactionLabel: document.getElementById('satisfaction-label'),
   objective: document.getElementById('objective'),
   patience: document.getElementById('patience'),
   message: document.getElementById('message'),
@@ -262,10 +263,25 @@ function syncHud() {
   dom.best.classList.toggle('new-best', isNewBest);
 
   let hearts = '';
+  const heartSvg = '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 14s-5.5-3.4-5.5-7.4A3.3 3.3 0 0 1 8 4.4a3.3 3.3 0 0 1 5.5 2.2C13.5 10.6 8 14 8 14Z"/></svg>';
   for (let i = 0; i < 3; i++) {
-    hearts += '<i class="' + (i >= satisfaction ? 'empty' : '') + '"></i>';
+    hearts += '<span class="sat-pip' + (i >= satisfaction ? ' empty' : '') + '">' + heartSvg + '</span>';
   }
   dom.satisfaction.innerHTML = hearts;
+  dom.satisfaction.classList.toggle('mid', satisfaction === 2);
+  dom.satisfaction.classList.toggle('low', satisfaction <= 1);
+  if (dom.satisfactionLabel) {
+    const moodText = satisfaction === 3
+      ? '3 / 3 \u2022 Room Happy'
+      : satisfaction === 2
+        ? '2 / 3 \u2022 Room Tense'
+        : satisfaction === 1
+          ? '1 / 3 \u2022 Critical!'
+          : '0 / 3 \u2022 Room Empty';
+    dom.satisfactionLabel.textContent = moodText;
+    dom.satisfactionLabel.classList.toggle('mid', satisfaction === 2);
+    dom.satisfactionLabel.classList.toggle('low', satisfaction <= 1);
+  }
 
   if (runState !== 'play') {
     dom.patience.textContent = 'Shift closed.';
@@ -1355,6 +1371,32 @@ function drawEffects() {
   ctx.textAlign = 'left';
 }
 
+function drawSatisfactionHud() {
+  const x = 852;
+  const y = 46;
+  const w = 90;
+  const h = 44;
+  ctx.fillStyle = 'rgba(23, 19, 16, 0.72)';
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = satisfaction <= 1 ? COLORS.hazard : COLORS.wallLine;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+
+  ctx.fillStyle = COLORS.muted;
+  ctx.font = '600 9px Consolas, monospace';
+  ctx.fillText('ROOM MOOD', x + 10, y + 16);
+
+  const pipColor = satisfaction === 3 ? COLORS.signal : satisfaction === 2 ? COLORS.brass : COLORS.hazard;
+  for (let i = 0; i < 3; i++) {
+    const px = x + 11 + i * 24;
+    const py = y + 24;
+    ctx.fillStyle = i < satisfaction ? pipColor : '#3a3126';
+    ctx.fillRect(px, py, 19, 10);
+    ctx.strokeStyle = 'rgba(239, 230, 213, 0.18)';
+    ctx.strokeRect(px + 0.5, py + 0.5, 18, 9);
+  }
+}
+
 function draw() {
   ctx.save();
   if (screenShake > 0 && !REDUCE_MOTION) {
@@ -1366,6 +1408,7 @@ function draw() {
   drawBackground();
   drawWallDecor();
   drawCupTray();
+  drawSatisfactionHud();
   drawTickets();
   drawStations();
   drawHatch();
