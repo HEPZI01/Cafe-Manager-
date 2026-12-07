@@ -1256,27 +1256,71 @@ function drawCupTray() {
 }
 
 function drawBlockers() {
-  for (const blocker of level.blockers) {    const y = FLOOR - blocker.h;
+  for (const blocker of level.blockers) {
+    const moving = blockerGrace <= 0 && runState === 'play';
+    const bob = moving && !REDUCE_MOTION ? Math.abs(Math.sin(blocker.x * 0.11)) * 1.6 : 0;
+    const y = FLOOR - blocker.h - bob;
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(23, 19, 16, 0.42)';
+    ctx.fillRect(blocker.x + 2, FLOOR - 2, blocker.w - 4, 4);
+
+    // Trailing push handle
+    const handleX = blocker.dir > 0 ? blocker.x - 6 : blocker.x + blocker.w;
+    ctx.fillStyle = COLORS.muted;
+    ctx.fillRect(handleX, y + 3, 6, 3);
+    ctx.fillRect(blocker.dir > 0 ? handleX : handleX + 3, y + 3, 3, 12);
+
+    // Stacked service ware on top tray (visual only)
+    ctx.fillStyle = COLORS.cream;
+    ctx.fillRect(blocker.x + 10, y - 7, 12, 7);
+    ctx.fillStyle = COLORS.brass;
+    ctx.fillRect(blocker.x + 28, y - 9, 14, 9);
+    ctx.fillStyle = COLORS.mutedDark;
+    ctx.fillRect(blocker.x + 30, y - 11, 10, 2);
+
+    // Steel cart frame & hazard bumper
     ctx.fillStyle = COLORS.steel;
     ctx.fillRect(blocker.x, y, blocker.w, blocker.h - 8);
     ctx.fillStyle = COLORS.hazard;
     ctx.fillRect(blocker.x, y, blocker.w, 6);
     ctx.fillStyle = COLORS.steelDark;
     ctx.fillRect(blocker.x + 6, y + 10, blocker.w - 12, blocker.h - 24);
-    ctx.fillStyle = COLORS.muted;
+
+    // Directional chevron on side panel
+    const midX = blocker.x + blocker.w / 2;
+    const midY = y + 17;
+    ctx.strokeStyle = moving ? COLORS.brass : COLORS.mutedDark;
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.arc(blocker.x + 12, FLOOR - 4, 5, 0, Math.PI * 2);
-    ctx.arc(blocker.x + blocker.w - 12, FLOOR - 4, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = COLORS.steelDark;
-    ctx.beginPath();
-    ctx.arc(blocker.x + 12, FLOOR - 4, 2, 0, Math.PI * 2);
-    ctx.arc(blocker.x + blocker.w - 12, FLOOR - 4, 2, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(midX - 4 * blocker.dir, midY - 4);
+    ctx.lineTo(midX + 4 * blocker.dir, midY);
+    ctx.lineTo(midX - 4 * blocker.dir, midY + 4);
+    ctx.stroke();
+
+    // Rotating caster wheels
+    const wheelAngle = blocker.x * 0.16;
+    for (const wx of [blocker.x + 12, blocker.x + blocker.w - 12]) {
+      const wy = FLOOR - 5;
+      ctx.fillStyle = COLORS.muted;
+      ctx.beginPath();
+      ctx.arc(wx, wy, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = COLORS.steelDark;
+      ctx.beginPath();
+      ctx.arc(wx, wy, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = COLORS.ink;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(wx + Math.cos(wheelAngle) * 4.5, wy + Math.sin(wheelAngle) * 4.5);
+      ctx.lineTo(wx - Math.cos(wheelAngle) * 4.5, wy - Math.sin(wheelAngle) * 4.5);
+      ctx.stroke();
+    }
   }
   if (blockerGrace > 0 && runState === 'play') {
     ctx.fillStyle = COLORS.brass;
-    ctx.font = '10px Consolas, monospace';
+    ctx.font = '600 10px Consolas, monospace';
     ctx.textAlign = 'center';
     ctx.fillText('TROLLEYS MOVING IN ' + blockerGrace.toFixed(1) + 's', W / 2, 364);
     ctx.textAlign = 'left';
