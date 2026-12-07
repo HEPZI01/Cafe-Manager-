@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Cafe Manager — a two-level service simulation about ingredients, timing and customer satisfaction.">
+  <title>Cafe Manager</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <div>
+        <p class="eyebrow">Service sim / 02</p>
+        <h1>Cafe Manager</h1>
+      </div>
+      <p class="tagline">Read the ticket. Build the cup. Keep the room happy.</p>
+    </header>
+
+    <div class="layout">
+      <section class="game-column" aria-label="Cafe Manager game">
+        <div class="canvas-wrap">
+          <canvas id="game" width="960" height="540" aria-label="Cafe Manager service counter"></canvas>
+        </div>
+        <div class="mobile-controls" aria-label="Touch controls">
+          <button type="button" data-key="left" aria-label="Move left">&larr;</button>
+          <button type="button" data-key="act" aria-label="Take ingredient or serve">Take / Serve</button>
+          <button type="button" data-key="right" aria-label="Move right">&rarr;</button>
+          <button type="button" data-key="trash" aria-label="Dump the cup">Dump</button>
+        </div>
+      </section>
+
+      <aside class="panel">
+        <section class="panel-section status-grid" aria-label="Shift status">
+          <div><span>Level</span><strong id="level">1 / 2</strong></div>
+          <div><span>Orders</span><strong id="orders">0 / 4</strong></div>
+          <div><span>Shift left</span><strong id="time">03:00.0</strong></div>
+          <div><span>Score</span><strong id="score">0000</strong><em id="best">BEST 0000</em></div>
+        </section>
+        <section class="panel-section">
+          <h2>Satisfaction</h2>
+          <div id="satisfaction" class="satisfaction" aria-label="Three satisfaction points"></div>
+        </section>
+        <section class="panel-section">
+          <h2>Objective</h2>
+          <p id="objective">Deliver four orders before the shift ends.</p>
+          <p id="patience" class="patience">Training shift: no order timer.</p>
+        </section>
+        <section class="panel-section controls">
+          <h2>Controls</h2>
+          <dl>
+            <div><dt>Move</dt><dd>A D / &larr; &rarr;</dd></div>
+            <div><dt>Take / serve</dt><dd>Space</dd></div>
+            <div><dt>Dump cup</dt><dd>Q</dd></div>
+            <div><dt>Restart</dt><dd>R</dd></div>
+          </dl>
+        </section>
+        <p id="message" class="message" role="status">Read the first ticket and take two ingredients.</p>
+        <button id="restart" class="restart" type="button">Restart shift <span>R</span></button>
+      </aside>
+    </div>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>

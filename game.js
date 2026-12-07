@@ -1,0 +1,900 @@
+'use strict';
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width;
+const H = canvas.height;
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+const REDUCE_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+canvas.width = W * DPR;
+canvas.height = H * DPR;
+ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+const STEP = 1 / 60;
+const FLOOR = 470;
+const SPEED = 255;
+const PLAYER_W = 28;
+const PLAYER_H = 62;
+const HATCH_X = 780;
+const REACH = 48;
+
+const COLORS = {
+  wall: '#2f281f',
+  wallLight: '#3a3227',
+  wallLine: '#463b2e',
+  floor: '#6f4a2f',
+  floorTop: '#8b603c',
+  ink: '#171310',
+  cream: '#efe6d5',
+  ticket: '#f2e8d6',
+  ticketDim: '#d8c9b1',
+  mutedDark: '#887a66',
+  muted: '#a2937e',
+  accent: '#c96a45',
+  accentDark: '#8f4429',
+  signal: '#7fb09b',
+  brass: '#d9a441',
+  hazard: '#d4573f',
+  steel: '#4a4a44',
+  steelDark: '#33332f'
+};
+
+const STATIONS = [
+  { id: 'beans', label: 'BEANS', x: 140, color: '#8a5a35' },
+  { id: 'milk', label: 'MILK', x: 312, color: '#e7dfcf' },
+  { id: 'water', label: 'WATER', x: 484, color: '#7fa8b8' },
+  { id: 'cocoa', label: 'COCOA', x: 656, color: '#5a3a28' }
+];
+
+const RECIPES = {
+  espresso: { label: 'Espresso', items: ['beans', 'water'] },
+  latte: { label: 'Latte', items: ['beans', 'milk'] },
+  mocha: { label: 'Mocha', items: ['cocoa', 'milk'] },
+  cacao: { label: 'Cacao Tea', items: ['water', 'cocoa'] }
+};
+
+const LEVELS = [
+  {
+    name: 'Training Shift',
+    hint: 'Walk to a station, press Space to add an ingredient, then serve at the hatch on the right.',
+    duration: 180,
+    orders: ['espresso', 'latte', 'mocha', 'cacao'],
+    patience: 0,
+    blockers: []
+  },
+  {
+    name: 'Rush Hour',
+    hint: 'Orders now expire. Trolleys cross the aisle and spill your cup. Serve before patience runs out.',
+    duration: 120,
+    orders: ['espresso', 'latte', 'mocha', 'cacao', 'latte', 'mocha'],
+    patience: 16,
+    blockers: [
+      { x: 240, min: 110, max: 700, speed: 118, dir: 1, w: 58, h: 38 },
+      { x: 640, min: 170, max: 740, speed: 92, dir: -1, w: 58, h: 38 }
+    ]
+  }
+];
+
+const input = { left: false, right: false };
+const dom = {
+  level: document.getElementById('level'),
+  orders: document.getElementById('orders'),
+  time: document.getElementById('time'),
+  score: document.getElementById('score'),
+  best: document.getElementById('best'),
+  satisfaction: document.getElementById('satisfaction'),
+  objective: document.getElementById('objective'),
+  patience: document.getElementById('patience'),
+  message: document.getElementById('message'),
+  restart: document.getElementById('restart')
+};
+
+let levelIndex = 0;
+let level = null;
+let orders = [];
+let orderIndex = 0;
+let cup = [];
+let satisfaction = 3;
+let timeLeft = 0;
+let patience = 0;
+let score = 0;
+let bestScore = 0;
+let elapsed = 0;
+let runState = 'play';
+let banner = { text: '', timer: 0 };
+let particles = [];
+let hatchFlash = 0;
+let hatchFlashColor = COLORS.signal;
+let blockerGrace = 0;
+let player = null;
+let lastTime = 0;
+let accumulator = 0;
+let paused = false;
+let audio = null;
+
+try {
+  bestScore = Number(localStorage.getItem('cafeManagerBest') || 0) || 0;
+} catch (error) {
+  bestScore = 0;
+}
+
+function clamp(value, min, max) {
+  return value < min ? min : value > max ? max : value;
+}
+
+function formatTime(seconds) {
+  const whole = Math.max(0, seconds);
+  const minutes = Math.floor(whole / 60);
+  const rest = whole - minutes * 60;
+  return String(minutes).padStart(2, '0') + ':' + rest.toFixed(1).padStart(4, '0');
+}
+
+function padScore(value) {
+  return String(Math.max(0, Math.floor(value))).padStart(4, '0');
+}
+
+function stationById(id) {
+  return STATIONS.find((station) => station.id === id) || STATIONS[0];
+}
+
+function currentRecipe() {
+  return RECIPES[orders[orderIndex]];
+}
+
+function playerCenter() {
+  return player.x + PLAYER_W / 2;
+}
+
+function loadLevel(index) {
+  levelIndex = index;
+  const config = LEVELS[index];
+  level = {
+    ...config,
+    blockers: config.blockers.map((blocker) => ({ ...blocker }))
+  };
+  orders = level.orders.slice();
+  orderIndex = 0;
+  cup = [];
+  satisfaction = 3;
+  timeLeft = level.duration;
+  patience = level.patience;
+  elapsed = 0;
+  runState = 'play';
+  banner = { text: level.name, timer: 2 };
+  particles = [];
+  hatchFlash = 0;
+  hatchFlashColor = COLORS.signal;
+  blockerGrace = index === 1 ? 2 : 0;
+  player = { x: 70, vx: 0, facing: 1, invuln: 0 };
+
+  dom.objective.textContent = index === 0
+    ? 'Deliver four orders before the shift ends. There is no order timer.'
+    : 'Deliver six orders before the shift ends. Trolleys and patience both cost you.';
+  setMessage(level.hint);
+  syncHud();
+}
+
+function restartLevel() {
+  loadLevel(levelIndex);
+}
+
+function startRun() {
+  score = 0;
+  loadLevel(0);
+}
+
+function syncHud() {
+  dom.level.textContent = (levelIndex + 1) + ' / 2';
+  dom.orders.textContent = Math.min(orderIndex, orders.length) + ' / ' + orders.length;
+  dom.time.textContent = formatTime(timeLeft);
+  dom.time.classList.toggle('low', runState === 'play' && timeLeft <= 15);
+  dom.score.textContent = padScore(score);
+  dom.best.textContent = 'BEST ' + padScore(bestScore);
+
+  let hearts = '';
+  for (let i = 0; i < 3; i++) {
+    hearts += '<i class="' + (i >= satisfaction ? 'empty' : '') + '"></i>';
+  }
+  dom.satisfaction.innerHTML = hearts;
+
+  if (runState !== 'play') {
+    dom.patience.textContent = 'Shift closed.';
+  } else if (level.patience > 0) {
+    dom.patience.textContent = 'Current order: ' + currentRecipe().label + ' — ' + Math.max(0, patience).toFixed(1) + 's patience';
+  } else {
+    dom.patience.textContent = 'Training shift: no order timer.';
+  }
+}
+
+function setMessage(text) {
+  dom.message.textContent = text;
+  dom.message.classList.toggle('alert', /spill|wrong|expired|struck|failed|over|walked|short/i.test(text));
+}
+
+function saveBest() {
+  const total = Math.floor(score);
+  if (total > bestScore) {
+    bestScore = total;
+    try { localStorage.setItem('cafeManagerBest', String(bestScore)); } catch (error) { /* storage may be unavailable */ }
+  }
+}
+
+function spawnParticles(x, y, color, count) {
+  if (REDUCE_MOTION) return;
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 90,
+      vy: -40 - Math.random() * 70,
+      life: 0.5 + Math.random() * 0.3,
+      color
+    });
+  }
+}
+
+function addIngredient(station) {
+  if (cup.length >= 2) {
+    setMessage('The cup is full. Serve it at the hatch, or press Q to dump it.');
+    return;
+  }
+  cup.push(station.id);
+  spawnParticles(station.x, FLOOR - 70, station.color, 5);
+  playTone('pick');
+  const names = cup.map((id) => stationById(id).label);
+  setMessage(station.label + ' added — ' + names.join(' + ') + '.');
+}
+
+function act() {
+  if (runState !== 'play') return;
+  if (playerCenter() >= HATCH_X + 8) {
+    serve();
+    return;
+  }
+  const station = STATIONS.find((item) => Math.abs(playerCenter() - item.x) <= REACH);
+  if (!station) {
+    setMessage('Stand at a labelled station, or at the hatch on the far right.');
+    return;
+  }
+  addIngredient(station);
+}
+
+function trashCup() {
+  if (runState !== 'play') return;
+  if (cup.length === 0) {
+    setMessage('The cup is already empty.');
+    return;
+  }
+  cup = [];
+  playTone('pick');
+  setMessage('Cup dumped. Start the ticket again.');
+}
+
+function serve() {
+  if (cup.length === 0) {
+    setMessage('The cup is empty. Take two ingredients first.');
+    return;
+  }
+  const wanted = currentRecipe().items.slice().sort().join(',');
+  const held = cup.slice().sort().join(',');
+
+  if (wanted === held) {
+    const tip = level.patience > 0 ? Math.round(40 * clamp(patience / level.patience, 0, 1)) : 0;
+    const gained = 120 + tip;
+    score += gained;
+    orderIndex += 1;
+    cup = [];
+    patience = level.patience;
+    hatchFlash = 0.5;
+    hatchFlashColor = COLORS.signal;
+    spawnParticles(HATCH_X + 46, FLOOR - 60, COLORS.signal, 10);
+    playTone('serve');
+    if (orderIndex >= orders.length) {
+      completeLevel();
+    } else {
+      setMessage('Order delivered (+' + gained + '). Next: ' + currentRecipe().label + '.');
+      syncHud();
+    }
+  } else {
+    const expected = currentRecipe();
+    const given = cup.map((id) => stationById(id).label).join(' + ');
+    cup = [];
+    hatchFlash = 0.5;
+    hatchFlashColor = COLORS.hazard;
+    damageSatisfaction('Wrong drink — ' + given + ' is not ' + expected.label + ' (' + expected.items.map((id) => stationById(id).label).join(' + ') + ').');
+    playTone('bad');
+    spawnParticles(HATCH_X + 46, FLOOR - 60, COLORS.hazard, 10);
+  }
+}
+
+function damageSatisfaction(reason) {
+  if (runState !== 'play') return;
+  satisfaction -= 1;
+  if (satisfaction <= 0) {
+    satisfaction = 0;
+    failShift('The room emptied out. ' + reason);
+    return;
+  }
+  patience = level.patience;
+  setMessage(reason + ' -1 satisfaction.');
+  syncHud();
+}
+
+function completeLevel() {
+  score += Math.floor(timeLeft) * 8;
+  if (levelIndex === 0) {
+    score += 600;
+    saveBest();
+    loadLevel(1);
+    setMessage('Training shift cleared. Rush hour begins — orders now expire.');
+    banner = { text: 'Rush Hour', timer: 2.2 };
+  } else {
+    score += 1000 + satisfaction * 150;
+    saveBest();
+    runState = 'win';
+    setMessage('Shift complete. Six orders out, room happy. Press R to run it again.');
+    playTone('win');
+    syncHud();
+  }
+}
+
+function failShift(reason) {
+  if (runState !== 'play') return;
+  runState = 'fail';
+  saveBest();
+  setMessage(reason + ' Press R to retry the shift.');
+  playTone('bad');
+  syncHud();
+}
+
+function updateMovement(dt) {
+  const direction = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  if (direction !== 0) player.facing = direction;
+  player.x = clamp(player.x + direction * SPEED * dt, 18, W - PLAYER_W - 18);
+}
+
+function blocked(playerRect, blocker) {
+  return playerRect.x < blocker.x + blocker.w &&
+    playerRect.x + playerRect.w > blocker.x &&
+    playerRect.y < FLOOR - 10 &&
+    playerRect.y + playerRect.h > FLOOR - blocker.h;
+}
+
+function updateBlockers(dt) {
+  if (blockerGrace > 0) return;
+  for (const blocker of level.blockers) {
+    blocker.x += blocker.dir * blocker.speed * dt;
+    if (blocker.x <= blocker.min) {
+      blocker.x = blocker.min;
+      blocker.dir = 1;
+    }
+    if (blocker.x >= blocker.max) {
+      blocker.x = blocker.max;
+      blocker.dir = -1;
+    }
+    if (player.invuln > 0) continue;
+    const rect = { x: player.x, y: FLOOR - PLAYER_H, w: PLAYER_W, h: PLAYER_H };
+    if (blocked(rect, blocker)) {
+      player.invuln = 1.4;
+      player.x = clamp(player.x - player.facing * 46, 18, W - PLAYER_W - 18);
+      if (cup.length > 0) cup.pop();
+      spawnParticles(playerCenter(), FLOOR - 30, COLORS.hazard, 8);
+      playTone('bad');
+      damageSatisfaction('A trolley struck the counter and spilled your cup.');
+    }
+  }
+}
+
+function updatePatience(dt) {
+  if (level.patience <= 0) return;
+  patience -= dt;
+  if (patience <= 0) {
+    patience = level.patience;
+    cup = [];
+    playTone('bad');
+    damageSatisfaction('An order expired before it reached the hatch.');
+  }
+}
+
+function updateParticles(dt) {
+  for (const particle of particles) {
+    particle.life -= dt;
+    particle.x += particle.vx * dt;
+    particle.y += particle.vy * dt;
+    particle.vy += 260 * dt;
+  }
+  particles = particles.filter((particle) => particle.life > 0);
+}
+
+function update(dt) {
+  banner.timer = Math.max(0, banner.timer - dt);
+  hatchFlash = Math.max(0, hatchFlash - dt);
+  blockerGrace = Math.max(0, blockerGrace - dt);
+
+  if (runState === 'play') {
+    elapsed += dt;
+    timeLeft -= dt;
+    if (timeLeft <= 0) {
+      timeLeft = 0;
+      failShift('The shift ran out of time with orders still on the rail.');
+    } else {
+      updateMovement(dt);
+      player.invuln = Math.max(0, player.invuln - dt);
+      updateBlockers(dt);
+      updatePatience(dt);
+    }
+  }
+
+  updateParticles(dt);
+  syncHud();
+}
+
+function drawBackground() {
+  ctx.fillStyle = COLORS.wall;
+  ctx.fillRect(0, 0, W, FLOOR);
+
+  ctx.fillStyle = COLORS.wallLight;
+  ctx.fillRect(0, 168, W, 2);
+  ctx.fillStyle = 'rgba(23, 19, 16, 0.16)';
+  ctx.fillRect(0, 172, W, 10);
+
+  ctx.strokeStyle = COLORS.wallLine;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let x = 0; x < W; x += 64) {
+    ctx.moveTo(x + 0.5, 0);
+    ctx.lineTo(x + 0.5, FLOOR);
+  }
+  ctx.stroke();
+
+  ctx.fillStyle = COLORS.floor;
+  ctx.fillRect(0, FLOOR, W, H - FLOOR);
+  ctx.fillStyle = COLORS.floorTop;
+  ctx.fillRect(0, FLOOR, W, 5);
+  ctx.fillStyle = 'rgba(23, 19, 16, 0.22)';
+  for (let x = 24; x < W; x += 96) {
+    ctx.fillRect(x, FLOOR + 14, 2, H - FLOOR - 14);
+  }
+}
+
+function drawWallDecor() {
+  const cx = 858;
+  const cy = 258;
+  ctx.fillStyle = COLORS.wallLine;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = COLORS.ticketDim;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 29, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = COLORS.mutedDark;
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI * 2;
+    const inner = i % 3 === 0 ? 21 : 24;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner);
+    ctx.lineTo(cx + Math.cos(angle) * 27, cy + Math.sin(angle) * 27);
+    ctx.stroke();
+  }
+  const seconds = (elapsed % 60) / 60 * Math.PI * 2 - Math.PI / 2;
+  ctx.strokeStyle = COLORS.ink;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.cos(seconds) * 17, cy + Math.sin(seconds) * 17);
+  ctx.stroke();
+  ctx.fillStyle = COLORS.ink;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  for (const shelf of [{ x: 58, w: 190 }, { x: 690, w: 160 }]) {
+    ctx.fillStyle = COLORS.wallLine;
+    ctx.fillRect(shelf.x, 334, shelf.w, 5);
+    for (let i = 0; i < 3; i++) {
+      const mx = shelf.x + 26 + i * 54;
+      ctx.fillStyle = COLORS.wallLight;
+      ctx.fillRect(mx, 306, 20, 24);
+      ctx.fillStyle = COLORS.mutedDark;
+      ctx.fillRect(mx, 306, 20, 4);
+      ctx.strokeStyle = COLORS.mutedDark;
+      ctx.beginPath();
+      ctx.arc(mx + 22, 318, 5, -Math.PI / 2, Math.PI / 2);
+      ctx.stroke();
+    }
+  }
+}
+
+function drawTickets() {
+  for (let i = 0; i < 3; i++) {
+    const key = orders[orderIndex + i];
+    if (!key) continue;
+    const recipe = RECIPES[key];
+    const x = 148 + i * 210;
+    const y = 48;
+    const w = 196;
+    const h = 100;
+
+    ctx.fillStyle = i === 0 ? COLORS.ticket : COLORS.ticketDim;
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = i === 0 ? COLORS.accent : COLORS.wallLine;
+    ctx.fillRect(x, y, 5, h);
+
+    ctx.fillStyle = COLORS.ink;
+    ctx.font = '650 17px "Segoe UI", Arial, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(recipe.label, x + 16, y + 29);
+
+    ctx.fillStyle = COLORS.mutedDark;
+    ctx.font = '9px Consolas, monospace';
+    ctx.fillText(i === 0 ? 'CURRENT' : 'QUEUED', x + 16, y + 44);
+
+    for (let j = 0; j < recipe.items.length; j++) {
+      const station = stationById(recipe.items[j]);
+      const dx = x + 18 + j * 86;
+      ctx.fillStyle = station.color;
+      ctx.fillRect(dx, y + 56, 12, 12);
+      ctx.strokeStyle = COLORS.mutedDark;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(dx + 0.5, y + 56.5, 11, 11);
+      ctx.fillStyle = COLORS.ink;
+      ctx.font = '9px Consolas, monospace';
+      ctx.fillText(station.label, dx + 18, y + 66);
+    }
+
+    if (i === 0 && level.patience > 0) {
+      const ratio = clamp(patience / level.patience, 0, 1);
+      ctx.fillStyle = '#cdbda3';
+      ctx.fillRect(x + 16, y + 82, w - 32, 6);
+      ctx.fillStyle = ratio < 0.3 ? COLORS.hazard : COLORS.signal;
+      ctx.fillRect(x + 16, y + 82, (w - 32) * ratio, 6);
+      if (ratio < 0.28) {
+        const blink = REDUCE_MOTION || Math.floor(elapsed * 5) % 2 === 0;
+        ctx.fillStyle = blink ? COLORS.hazard : COLORS.accentDark;
+        ctx.font = 'bold 9px Consolas, monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText('HURRY', x + w - 16, y + 44);
+        ctx.textAlign = 'left';
+      }
+    }
+  }
+}
+
+function drawStations() {
+  for (const station of STATIONS) {
+    const inRange = runState === 'play' && Math.abs(playerCenter() - station.x) <= REACH;
+
+    ctx.fillStyle = inRange ? COLORS.accent : 'rgba(239, 230, 213, 0.16)';
+    ctx.fillRect(station.x - REACH, FLOOR + 9, REACH * 2, 2);
+
+    ctx.fillStyle = '#3a3227';
+    ctx.fillRect(station.x - 38, 400, 76, 70);
+    ctx.fillStyle = station.color;
+    ctx.fillRect(station.x - 30, 408, 60, 42);
+    ctx.fillStyle = 'rgba(23, 19, 16, 0.18)';
+    ctx.fillRect(station.x - 30, 408, 60, 5);
+    ctx.fillStyle = '#5c4c3a';
+    ctx.fillRect(station.x - 36, 394, 72, 8);
+
+    ctx.fillStyle = COLORS.ink;
+    ctx.fillRect(station.x - 38, 450, 76, 20);
+    ctx.fillStyle = inRange ? COLORS.accent : COLORS.cream;
+    ctx.font = '600 10px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(station.label, station.x, 464);
+    ctx.textAlign = 'left';
+
+    if (inRange) {
+      ctx.fillStyle = COLORS.accent;
+      ctx.fillRect(station.x - 38, 391, 76, 3);
+    }
+  }
+}
+
+function drawHatch() {
+  const inRange = runState === 'play' && playerCenter() >= HATCH_X + 8;
+  ctx.fillStyle = '#3a3227';
+  ctx.fillRect(HATCH_X, 392, 96, 78);
+  ctx.fillStyle = COLORS.ink;
+  ctx.fillRect(HATCH_X + 10, 404, 76, 66);
+  ctx.fillStyle = inRange ? COLORS.accent : COLORS.accentDark;
+  ctx.fillRect(HATCH_X, 392, 96, 8);
+  ctx.fillStyle = COLORS.accentDark;
+  ctx.fillRect(HATCH_X + 10, 462, 76, 4);
+
+  if (hatchFlash > 0) {
+    ctx.strokeStyle = hatchFlashColor;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(HATCH_X + 6, 398, 84, 68);
+  }
+
+  ctx.fillStyle = inRange ? COLORS.accent : COLORS.muted;
+  ctx.font = '600 10px Consolas, monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('SERVE', HATCH_X + 48, 386);
+  ctx.textAlign = 'left';
+}
+
+function drawPlayer() {
+  if (!player) return;
+  const top = FLOOR - PLAYER_H;
+  const cx = playerCenter();
+  const flicker = player.invuln > 0 && !REDUCE_MOTION && Math.floor(player.invuln * 14) % 2 === 0;
+
+  ctx.save();
+  if (flicker) ctx.globalAlpha = 0.45;
+
+  ctx.fillStyle = COLORS.steelDark;
+  ctx.fillRect(cx - 10, FLOOR - 17, 7, 17);
+  ctx.fillRect(cx + 3, FLOOR - 17, 7, 17);
+
+  ctx.fillStyle = COLORS.cream;
+  ctx.fillRect(cx - 14, top + 22, 28, 29);
+
+  ctx.fillStyle = COLORS.accent;
+  ctx.fillRect(cx - 10, top + 31, 20, 22);
+  ctx.fillStyle = COLORS.accentDark;
+  ctx.fillRect(cx - 10, top + 31, 2, 22);
+  ctx.fillStyle = COLORS.cream;
+  ctx.fillRect(cx - 4, top + 31, 8, 5);
+
+  ctx.fillStyle = '#c99a76';
+  ctx.beginPath();
+  ctx.arc(cx, top + 13, 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#2a2119';
+  ctx.beginPath();
+  ctx.arc(cx, top + 10, 10, Math.PI, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = COLORS.ink;
+  ctx.fillRect(cx + (player.facing > 0 ? 4 : -6), top + 12, 2, 2);
+
+  if (cup.length > 0) {
+    ctx.fillStyle = COLORS.ticket;
+    ctx.fillRect(cx - 14, top - 18, 28, 16);
+    ctx.strokeStyle = COLORS.mutedDark;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cx - 14.5, top - 18.5, 29, 17);
+    ctx.strokeStyle = COLORS.ticket;
+    ctx.beginPath();
+    ctx.arc(cx + 17, top - 10, 4, -Math.PI / 2, Math.PI / 2);
+    ctx.stroke();
+    for (let i = 0; i < cup.length; i++) {
+      ctx.fillStyle = stationById(cup[i]).color;
+      ctx.fillRect(cx - 10 + i * 10, top - 13, 8, 8);
+    }
+    if (cup.length === 2) {
+      ctx.fillStyle = COLORS.brass;
+      ctx.font = '9px Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('FULL', cx, top - 24);
+      ctx.textAlign = 'left';
+    }
+  }
+  ctx.restore();
+}
+
+function drawBlockers() {
+  for (const blocker of level.blockers) {    const y = FLOOR - blocker.h;
+    ctx.fillStyle = COLORS.steel;
+    ctx.fillRect(blocker.x, y, blocker.w, blocker.h - 8);
+    ctx.fillStyle = COLORS.hazard;
+    ctx.fillRect(blocker.x, y, blocker.w, 6);
+    ctx.fillStyle = COLORS.steelDark;
+    ctx.fillRect(blocker.x + 6, y + 10, blocker.w - 12, blocker.h - 24);
+    ctx.fillStyle = COLORS.muted;
+    ctx.beginPath();
+    ctx.arc(blocker.x + 12, FLOOR - 4, 5, 0, Math.PI * 2);
+    ctx.arc(blocker.x + blocker.w - 12, FLOOR - 4, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = COLORS.steelDark;
+    ctx.beginPath();
+    ctx.arc(blocker.x + 12, FLOOR - 4, 2, 0, Math.PI * 2);
+    ctx.arc(blocker.x + blocker.w - 12, FLOOR - 4, 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (blockerGrace > 0 && runState === 'play') {
+    ctx.fillStyle = COLORS.brass;
+    ctx.font = '10px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('TROLLEYS MOVING IN ' + blockerGrace.toFixed(1) + 's', W / 2, 364);
+    ctx.textAlign = 'left';
+  }
+}
+
+function drawParticles() {
+  for (const particle of particles) {
+    ctx.globalAlpha = clamp(particle.life * 2, 0, 1);
+    ctx.fillStyle = particle.color;
+    ctx.fillRect(particle.x, particle.y, 3, 3);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawOverlay() {
+  if (runState === 'play') return;
+  ctx.fillStyle = 'rgba(23, 19, 16, 0.74)';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = runState === 'win' ? COLORS.signal : COLORS.hazard;
+  ctx.font = '700 34px "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(runState === 'win' ? 'Shift Complete' : 'Shift Failed', W / 2, 248);
+  ctx.fillStyle = COLORS.cream;
+  ctx.font = '13px Consolas, monospace';
+  ctx.fillText(runState === 'win' ? 'Score ' + padScore(score) + '  |  Best ' + padScore(bestScore) : 'Orders delivered: ' + orderIndex, W / 2, 282);
+  if (runState === 'win') {
+    ctx.fillStyle = COLORS.signal;
+    ctx.font = '11px Consolas, monospace';
+    ctx.fillText('Satisfaction kept: ' + satisfaction + ' / 3', W / 2, 302);
+  }
+  ctx.fillStyle = COLORS.muted;
+  ctx.fillText('Press R to restart', W / 2, 312);
+  ctx.textAlign = 'left';
+}
+
+function drawBanner() {
+  if (banner.timer <= 0) return;
+  const alpha = clamp(banner.timer, 0, 1);
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = COLORS.ink;
+  ctx.fillRect(W / 2 - 190, 238, 380, 58);
+  ctx.fillStyle = COLORS.accent;
+  ctx.fillRect(W / 2 - 190, 238, 380, 3);
+  ctx.fillStyle = COLORS.cream;
+  ctx.font = '600 22px "Segoe UI", Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(banner.text, W / 2, 274);
+  ctx.textAlign = 'left';
+  ctx.globalAlpha = 1;
+}
+
+function draw() {
+  drawBackground();
+  drawWallDecor();
+  drawTickets();
+  drawStations();
+  drawHatch();
+  drawBlockers();
+  drawPlayer();
+  drawParticles();
+  drawBanner();
+  drawOverlay();
+}
+
+function ensureAudio() {
+  if (!audio) {
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (AudioCtor) audio = new AudioCtor();
+  }
+  if (audio && audio.state === 'suspended') audio.resume();
+}
+
+function playTone(kind) {
+  if (!audio) return;
+  const presets = {
+    pick: [440, 0.06, 'sine', 0.03],
+    serve: [620, 0.14, 'triangle', 0.04],
+    bad: [150, 0.16, 'sawtooth', 0.04],
+    win: [700, 0.22, 'triangle', 0.05]
+  };
+  const preset = presets[kind];
+  if (!preset) return;
+  const [frequency, duration, type, volume] = preset;
+  const oscillator = audio.createOscillator();
+  const gain = audio.createGain();
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, audio.currentTime);
+  gain.gain.setValueAtTime(volume, audio.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + duration);
+  oscillator.connect(gain).connect(audio.destination);
+  oscillator.start();
+  oscillator.stop(audio.currentTime + duration);
+}
+
+function frame(now) {
+  if (!lastTime) lastTime = now;
+  let delta = (now - lastTime) / 1000;
+  lastTime = now;
+  if (delta > 0.1) delta = 0.1;
+  if (paused) accumulator = 0;
+  else accumulator += delta;
+  while (!paused && accumulator >= STEP) {
+    update(STEP);
+    accumulator -= STEP;
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+
+const KEY_MAP = {
+  ArrowLeft: 'left',
+  KeyA: 'left',
+  ArrowRight: 'right',
+  KeyD: 'right'
+};
+
+window.addEventListener('keydown', (event) => {
+  ensureAudio();
+  if (event.code === 'KeyR') {
+    event.preventDefault();
+    restartLevel();
+    return;
+  }
+  if (event.code === 'Space' || event.code === 'Enter' || event.code === 'KeyF') {
+    event.preventDefault();
+    if (!event.repeat) act();
+    return;
+  }
+  if (event.code === 'KeyQ' || event.code === 'Backspace') {
+    event.preventDefault();
+    if (!event.repeat) trashCup();
+    return;
+  }
+  const action = KEY_MAP[event.code];
+  if (action) {
+    event.preventDefault();
+    input[action] = true;
+  }
+});
+
+window.addEventListener('keyup', (event) => {
+  const action = KEY_MAP[event.code];
+  if (action) {
+    event.preventDefault();
+    input[action] = false;
+  }
+});
+
+window.addEventListener('blur', () => {
+  input.left = false;
+  input.right = false;
+  paused = true;
+});
+
+window.addEventListener('focus', () => {
+  paused = false;
+});
+
+if (document.addEventListener) {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      paused = true;
+      input.left = false;
+      input.right = false;
+    } else {
+      paused = false;
+    }
+  });
+}
+
+for (const button of document.querySelectorAll('[data-key]')) {
+  const action = button.dataset.key;
+  if (action === 'left' || action === 'right') {
+    button.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      ensureAudio();
+      input[action] = true;
+    });
+    button.addEventListener('pointerup', () => { input[action] = false; });
+    button.addEventListener('pointercancel', () => { input[action] = false; });
+  } else {
+    button.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      ensureAudio();
+      if (action === 'act') act();
+      if (action === 'trash') trashCup();
+    });
+  }
+}
+
+canvas.addEventListener('pointerdown', () => {
+  ensureAudio();
+  act();
+});
+
+dom.restart.addEventListener('click', restartLevel);
+
+startRun();
+requestAnimationFrame(frame);
